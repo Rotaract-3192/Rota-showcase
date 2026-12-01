@@ -5,8 +5,6 @@ import AdminDataTable from "@/components/admin/AdminDataTable";
 import GlassPanel from "@/components/GlassPanel";
 import { useAuthContext } from "@/components/providers/auth-provider";
 import {
-  CheckCircle,
-  XCircle,
   Eye,
   X,
   Clock,
@@ -53,7 +51,6 @@ export default function AdminProjectsPage() {
   const [selectedPeriod, setSelectedPeriod] = useState(currentMonthPeriod());
   const [selectedZone, setSelectedZone] = useState("All");
   const [selectedProject, setSelectedProject] = useState<AdminProject | null>(null);
-  const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
     if (!isSuperAdmin && userZone) {
@@ -114,11 +111,6 @@ export default function AdminProjectsPage() {
     };
   }, [isSuperAdmin, userZone, selectedZone, selectedPeriod]);
 
-  const handleAction = (projectName: string, actionType: string) => {
-    setSuccessMsg(`Project "${projectName}" has been ${actionType}!`);
-    setTimeout(() => setSuccessMsg(""), 4000);
-  };
-
   const filteredProjects = useMemo(
     () =>
       projects.filter(
@@ -134,13 +126,6 @@ export default function AdminProjectsPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-[1600px] mx-auto pb-12 animate-fade-in relative">
-      {successMsg && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg border border-emerald-500/30 bg-navy-dark/90 text-emerald-400 text-xs font-bold font-metadata shadow-[0_0_15px_rgba(16,185,129,0.25)] flex items-center gap-2 animate-slide-in">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          {successMsg}
-        </div>
-      )}
-
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-2">
         <div>
           <h1 className="font-headline text-3xl font-bold text-white tracking-tight">Project Moderation</h1>
@@ -258,20 +243,6 @@ export default function AdminProjectsPage() {
                   >
                     <Eye className="w-4 h-4" />
                   </button>
-                  <button
-                    onClick={() => handleAction(project.title, "featured on homepage")}
-                    className="p-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 transition-colors"
-                    title="Feature Project"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleAction(project.title, "hidden from public view")}
-                    className="p-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                    title="Hide Project"
-                  >
-                    <XCircle className="w-4 h-4" />
-                  </button>
                 </div>
               ),
             },
@@ -350,27 +321,6 @@ export default function AdminProjectsPage() {
                 <p className="text-xs text-slate-300 font-body leading-relaxed whitespace-pre-line">
                   {selectedProject.description}
                 </p>
-              </div>
-
-              <div className="flex items-center gap-3 border-t border-slate-800/60 pt-4 mt-2">
-                <button
-                  onClick={() => {
-                    handleAction(selectedProject.title, "featured on homepage");
-                    setSelectedProject(null);
-                  }}
-                  className="flex-1 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-navy-deep text-xs font-bold font-metadata transition-colors flex items-center justify-center gap-2"
-                >
-                  <CheckCircle className="w-4 h-4" /> Feature Project
-                </button>
-                <button
-                  onClick={() => {
-                    handleAction(selectedProject.title, "hidden from public view");
-                    setSelectedProject(null);
-                  }}
-                  className="flex-1 py-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-bold font-metadata transition-colors flex items-center justify-center gap-2"
-                >
-                  <XCircle className="w-4 h-4" /> Hide Project
-                </button>
               </div>
             </div>
           </GlassPanel>
