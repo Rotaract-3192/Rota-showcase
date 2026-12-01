@@ -17,7 +17,12 @@ export function StoreInitializer() {
             id: c.id,
             name: c.name,
             logo: c.logo_url || "https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80",
-            leaders: c.leaders || [],
+            leaders: (c.leaders || []).map((l: any) => ({
+              designation: l.designation,
+              name: l.name,
+              email: l.email || null,
+              phone: l.phone || null,
+            })),
             charterYear: c.charter_date ? new Date(c.charter_date).getFullYear().toString() : "2024",
             memberCount: c.member_count || 0,
             totalProjects: c.total_projects || 0,

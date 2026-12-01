@@ -81,7 +81,7 @@ export async function invitePortalUser(input: InvitePortalUserInput): Promise<In
   const email = String(input.email || "").trim().toLowerCase();
   const role = String(input.role || "").trim();
   const phone = String(input.phone || "").trim();
-  const clubId = input.clubId || null;
+  const clubId = input.clubId && String(input.clubId).trim() ? String(input.clubId).trim() : null;
 
   if (!name || !email || !role) {
     throw new Error("Name, email, and role are required to invite a club official.");

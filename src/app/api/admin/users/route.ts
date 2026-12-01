@@ -24,6 +24,11 @@ function normalizeAssignedRole(role: unknown): string | null {
   return ALLOWED_ROLES.has(value) ? value : null;
 }
 
+function nullIfEmptyUuid(value: unknown): string | null {
+  const trimmed = String(value || '').trim();
+  return trimmed ? trimmed : null;
+}
+
 function humanizeUsersApiError(status: number, errorText: string): string {
   try {
     const parsed = JSON.parse(errorText);
@@ -45,7 +50,6 @@ function humanizeUsersApiError(status: number, errorText: string): string {
   return `Supabase error (${status}): ${errorText}`;
 }
 
-// Helper to call Supabase REST API
 async function supabaseFetch(path: string, options: RequestInit = {}) {
   const bearerToken = await generateSupabaseJWT('service_role');
   const headers = {
@@ -93,7 +97,6 @@ export async function DELETE(req: NextRequest) {
 
     if (!id) return NextResponse.json({ error: 'Missing ID' }, { status: 400 });
 
-    // Soft-delete only — hard deletes break re-invites (email uniqueness) and hide recovery.
     const now = new Date().toISOString();
     await supabaseFetch(`/member_roles?member_id=eq.${id}&deleted_at=is.null`, {
       method: 'PATCH',
@@ -128,6 +131,9 @@ export async function PATCH(req: NextRequest) {
       }, { status: 400 });
     }
 
+    // Empty string is not a valid uuid — DRS / District Admin often have no club.
+    const normalizedClubId = nullIfEmptyUuid(club_id);
+
     const assignedZone = assignedRole && isZrrRole(assignedRole) ? canonicalizeZone(zone) : null;
     if (assignedRole && isZrrRole(assignedRole) && !assignedZone) {
       return NextResponse.json({
@@ -137,16 +143,31 @@ export async function PATCH(req: NextRequest) {
 
     await supabaseFetch(`/member_profiles?id=eq.${id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ first_name, last_name, phone, club_id }),
+      body: JSON.stringify({
+        first_name,
+        last_name,
+        phone: phone || null,
+        club_id: normalizedClubId,
+      }),
     });
 
     let assigned: { role: string; club_id: string | null; zone: string | null } | null = null;
 
     if (assignedRole) {
+      const roleNeedsClub =
+        assignedRole === 'President' ||
+        assignedRole === 'Vice President' ||
+        assignedRole === 'Secretary';
+      if (roleNeedsClub && !normalizedClubId) {
+        return NextResponse.json({
+          error: `${assignedRole} requires a club affiliation.`,
+        }, { status: 400 });
+      }
+
       try {
         await assertRoleAssignmentLimits({
           role: assignedRole,
-          clubId: club_id || null,
+          clubId: normalizedClubId,
           zone: assignedZone,
           excludeMemberId: id,
         });
@@ -156,6 +177,8 @@ export async function PATCH(req: NextRequest) {
 
       const now = new Date().toISOString();
       const assigningZrr = isZrrRole(assignedRole);
+      const roleClubId = assigningZrr ? null : normalizedClubId;
+
       // One club role per person; ZRR may coexist with a club officer role.
       const activeRolesRaw = await supabaseFetch(
         `/member_roles?member_id=eq.${id}&deleted_at=is.null&select=id,role,club_id,zone`
@@ -179,23 +202,22 @@ export async function PATCH(req: NextRequest) {
 
       let row: any = null;
       if (sameRoleRows.length > 0) {
-        row = (
-          await supabaseFetch(`/member_roles?id=eq.${sameRoleRows[0].id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-              deleted_at: null,
-              club_id: assigningZrr ? null : club_id || sameRoleRows[0].club_id || null,
-              zone: assignedZone,
-            }),
-          })
-        )?.[0];
+        const patched = await supabaseFetch(`/member_roles?id=eq.${sameRoleRows[0].id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            deleted_at: null,
+            club_id: roleClubId,
+            zone: assignedZone,
+          }),
+        });
+        row = Array.isArray(patched) ? patched[0] : patched;
       } else {
         const created = await supabaseFetch('/member_roles', {
           method: 'POST',
           body: JSON.stringify({
             member_id: id,
             role: assignedRole,
-            club_id: assigningZrr ? null : club_id || null,
+            club_id: roleClubId,
             zone: assignedZone,
           }),
         });
@@ -210,7 +232,7 @@ export async function PATCH(req: NextRequest) {
 
       assigned = {
         role: row.role,
-        club_id: row.club_id || (assigningZrr ? null : club_id) || null,
+        club_id: row.club_id || roleClubId,
         zone: row.zone || assignedZone,
       };
     }

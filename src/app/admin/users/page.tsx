@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import AdminDataTable from "@/components/admin/AdminDataTable";
-import { UserCircle, Shield, Mail, Loader2, Settings2, MoreHorizontal, Eye, Edit2, Trash2, RefreshCw } from "lucide-react";
+import { UserCircle, Shield, Mail, Loader2, Settings2, MoreHorizontal, Eye, Edit2, Trash2, RefreshCw, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DISTRICT_ZONES } from "@/lib/zones";
+import { DISTRICT_ZONES, isDistrictWideAdminRole } from "@/lib/zones";
 import { apiUrl } from "@/lib/api";
+import { useAuthContext } from "@/components/providers/auth-provider";
 
 interface UserRoleRow {
   role: string;
@@ -28,10 +29,29 @@ interface User {
   joinedDate: string;
 }
 
+function normalizeEditRole(role: string) {
+  const raw = String(role || "").trim().toLowerCase();
+  if (!raw || raw === "no role") return "";
+  if (raw.includes("vice") && raw.includes("president")) return "Vice President";
+  if (raw === "president" || raw.startsWith("president")) return "President";
+  if (raw.includes("secretary")) return "Secretary";
+  if (raw === "zrr") return "ZRR";
+  if (raw === "pr team") return "PR Team";
+  if (raw === "drs") return "DRS";
+  if (raw.includes("district admin")) return "District Admin";
+  if (raw.includes("super admin")) return "Super Admin";
+  return role;
+}
+
 export default function AdminUsersPage() {
+  const { profileData } = useAuthContext();
+  const canSeeRoleNotes =
+    profileData?.roles.some((r) => isDistrictWideAdminRole(r.role)) ?? false;
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showRoleNotes, setShowRoleNotes] = useState(false);
 
   // Modal and invitation state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -311,7 +331,20 @@ export default function AdminUsersPage() {
     <div className="flex flex-col gap-6 max-w-[1600px] mx-auto pb-12 animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-2">
         <div>
-          <h1 className="font-headline text-3xl font-bold text-white tracking-tight">User Management</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-3xl font-bold text-white tracking-tight">User Management</h1>
+            {canSeeRoleNotes && (
+              <button
+                type="button"
+                onClick={() => setShowRoleNotes((v) => !v)}
+                className="p-1.5 rounded-full border border-electric-blue/30 bg-electric-blue/10 text-electric-blue hover:bg-electric-blue/20 transition-colors"
+                title="Role & access instructions"
+                aria-label="Role and access instructions"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           <p className="text-slate-400 text-sm font-body mt-1">
             Manage roles, access, and accounts across the district.
           </p>
@@ -324,6 +357,30 @@ export default function AdminUsersPage() {
           Invite User
         </button>
       </div>
+
+      {canSeeRoleNotes && showRoleNotes && (
+        <div className="rounded-xl border border-electric-blue/25 bg-electric-blue/5 p-4 relative">
+          <button
+            type="button"
+            onClick={() => setShowRoleNotes(false)}
+            className="absolute top-3 right-3 p-1 rounded text-slate-400 hover:text-white"
+            aria-label="Close instructions"
+          >
+            <X className="w-4 h-4" />
+          </button>
+          <h2 className="text-xs font-metadata font-bold uppercase tracking-wider text-electric-blue mb-2">
+            Role & access instructions
+          </h2>
+          <ul className="text-xs text-slate-300 font-body space-y-1.5 leading-relaxed pr-6">
+            <li><span className="text-white font-semibold">No role</span> → no portal access.</li>
+            <li><span className="text-white font-semibold">One person</span> → one club role (President / VP / Secretary / DRS / Admin…). ZRR may also be assigned alongside.</li>
+            <li><span className="text-white font-semibold">One club</span> → 1 President, 1 Vice President, multiple Secretaries.</li>
+            <li><span className="text-white font-semibold">One zone</span> → many clubs; each club belongs to exactly one zone; max 2 ZRRs per zone.</li>
+            <li><span className="text-white font-semibold">DRS / District Admin / Super Admin / PR Team</span> do not need a club — leave Club Affiliation empty.</li>
+            <li><span className="text-white font-semibold">Club Officers</span> on the Clubs page come from these Users roles (portal is source of truth).</li>
+          </ul>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center p-24 text-electric-blue font-metadata font-bold text-xs uppercase tracking-widest animate-pulse">
@@ -446,7 +503,7 @@ export default function AdminUsersPage() {
                 </button>
                 <button 
                   onClick={() => {
-                    const currentRole = user.role && user.role !== "No role" ? user.role : "";
+                    const currentRole = normalizeEditRole(user.role);
                     setEditForm({
                       first_name: user.name.split(' ')[0] || '',
                       last_name: user.name.split(' ').slice(1).join(' ') || '',

@@ -21,7 +21,8 @@ import {
   Calendar,
   Award,
   Plus,
-  Loader2
+  Loader2,
+  Info
 } from "lucide-react";
 
 const EMPTY_OFFICIAL = { name: "", email: "", phone: "" };
@@ -237,16 +238,29 @@ export default function AdminClubsPage() {
 
               {/* Officers */}
               <GlassPanel className="p-6 border-slate-800/60 bg-navy-dark/40 flex flex-col gap-4">
-                <h3 className="font-headline text-base font-bold text-white border-b border-slate-800/60 pb-2">Club Officers</h3>
+                <div className="flex items-start justify-between gap-2 border-b border-slate-800/60 pb-2">
+                  <h3 className="font-headline text-base font-bold text-white">Club Officers</h3>
+                  {canAddClub && (
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] text-electric-blue/90 font-metadata"
+                      title="Pulled from Users portal roles (President, VP, Secretaries). Edit officers in User Management."
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                      From Users
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-col gap-3">
                   {club.leaders && club.leaders.length > 0 ? (
                     club.leaders.map((officer: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-navy-deep/40 border border-slate-800/60">
-                        <div className="flex flex-col">
+                        <div className="flex flex-col min-w-0">
                           <span className="text-xs font-bold text-white">{officer.name}</span>
-                          <span className="text-[10px] text-slate-500 font-metadata">{officer.email || officer.phone || "No contact info"}</span>
+                          <span className="text-[10px] text-slate-500 font-metadata truncate">
+                            {officer.email || officer.phone || "No contact info"}
+                          </span>
                         </div>
-                        <span className="text-[9px] font-metadata font-bold px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-slate-300 uppercase">
+                        <span className="text-[9px] font-metadata font-bold px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-slate-300 uppercase shrink-0">
                           {officer.designation}
                         </span>
                       </div>

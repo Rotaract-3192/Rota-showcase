@@ -40,7 +40,7 @@ export interface Club {
   id: string;
   name: string;
   logo: string;
-  leaders: { designation: string; name: string }[];
+  leaders: { designation: string; name: string; email?: string | null; phone?: string | null }[];
   charterYear: string;
   memberCount: number;
   totalProjects: number;

@@ -3,30 +3,62 @@ import { generateSupabaseJWT } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
 
-type Leader = { club_name?: string; name: string; designation: string };
+type Leader = {
+  club_name?: string;
+  name: string;
+  designation: string;
+  email?: string | null;
+  phone?: string | null;
+};
 
 function normalizeDesignation(value: string) {
   const raw = value.trim().toLowerCase();
-  if (raw === "president" || raw.startsWith("president")) return "President";
-  if (raw === "secretary" || raw.includes("secretary")) return "Secretary";
   if (raw.includes("vice") && raw.includes("president")) return "Vice President";
+  if (raw === "president" || raw.startsWith("president")) return "President";
+  if (raw.includes("secretary")) return "Secretary";
   return value.trim();
 }
 
-function pickLeaders(...sources: Leader[][]) {
-  const normalized = sources.flat().map((l) => ({
-    ...l,
-    designation: normalizeDesignation(l.designation || ""),
-    name: String(l.name || "").trim(),
-  }));
-  const president = normalized.find((l) => l.designation === "President" && l.name);
-  const secretary = normalized.find((l) => l.designation === "Secretary" && l.name);
-  const ordered: Leader[] = [];
-  if (president) ordered.push({ name: president.name, designation: "President" });
-  if (secretary) ordered.push({ name: secretary.name, designation: "Secretary" });
-  if (!ordered.length) {
-    return normalized.filter((l) => l.name).slice(0, 2);
+function isBoardRole(designation: string) {
+  return (
+    designation === "President" ||
+    designation === "Vice President" ||
+    designation === "Secretary"
+  );
+}
+
+/** Prefer portal officers; fill missing board seats from directory. */
+function pickLeaders(portal: Leader[], directory: Leader[]) {
+  const normalize = (list: Leader[]) =>
+    list
+      .map((l) => ({
+        ...l,
+        designation: normalizeDesignation(l.designation || ""),
+        name: String(l.name || "").trim(),
+        email: l.email || null,
+        phone: l.phone || null,
+      }))
+      .filter((l) => l.name && isBoardRole(l.designation));
+
+  const fromPortal = normalize(portal);
+  const fromDirectory = normalize(directory);
+
+  const president =
+    fromPortal.find((l) => l.designation === "President") ||
+    fromDirectory.find((l) => l.designation === "President");
+  const vicePresident =
+    fromPortal.find((l) => l.designation === "Vice President") ||
+    fromDirectory.find((l) => l.designation === "Vice President");
+  const secretaries = fromPortal.filter((l) => l.designation === "Secretary");
+  if (!secretaries.length) {
+    const dirSec = fromDirectory.find((l) => l.designation === "Secretary");
+    if (dirSec) secretaries.push(dirSec);
   }
+
+  const ordered: Leader[] = [];
+  if (president) ordered.push(president);
+  if (vicePresident) ordered.push(vicePresident);
+  ordered.push(...secretaries);
   return ordered;
 }
 
@@ -62,7 +94,7 @@ export async function GET() {
     const clubsData = await res.json();
 
     const leadersRes = await fetch(
-      `${supabaseUrl}/rest/v1/club_leaders_directory?select=club_name,name,designation`,
+      `${supabaseUrl}/rest/v1/club_leaders_directory?select=club_name,name,designation,email,phone`,
       { headers }
     );
 
@@ -71,10 +103,10 @@ export async function GET() {
       leadersData = await leadersRes.json();
     }
 
-    // Fallback: portal officers (President / Secretary) when directory row is missing.
+    // Portal officers are source of truth for current board (Users roles).
     const officersRes = await fetch(
-      `${supabaseUrl}/rest/v1/member_roles?or=(role.eq.President,role.ilike.%2ASecretary%2A)&deleted_at=is.null` +
-        `&select=role,club_id,member_profiles(first_name,last_name,club_id,deleted_at)`,
+      `${supabaseUrl}/rest/v1/member_roles?or=(role.eq.President,role.eq.Vice%20President,role.ilike.%2ASecretary%2A)&deleted_at=is.null` +
+        `&select=role,club_id,member_profiles(first_name,last_name,email,phone,club_id,deleted_at)`,
       { headers }
     );
     const officersByClub = new Map<string, Leader[]>();
@@ -89,7 +121,12 @@ export async function GET() {
           const name = `${profile.first_name || ""} ${profile.last_name || ""}`.trim();
           if (!name) continue;
           const list = officersByClub.get(clubId) || [];
-          list.push({ name, designation: row.role });
+          list.push({
+            name,
+            designation: row.role,
+            email: profile.email || null,
+            phone: profile.phone || null,
+          });
           officersByClub.set(clubId, list);
         }
       }
@@ -102,9 +139,10 @@ export async function GET() {
         .map((l: any) => ({
           name: l.name,
           designation: l.designation,
+          email: l.email || null,
+          phone: l.phone || null,
         }));
       const fromPortal = officersByClub.get(club.id) || [];
-      // Prefer portal officers (current year), fill gaps from directory.
       const leaders = pickLeaders(fromPortal, fromDirectory);
 
       return {
