@@ -141,45 +141,54 @@ export async function invitePortalUser(input: InvitePortalUserInput): Promise<In
     });
   }
 
-  const existingRolesRaw = await supabaseFetch(
-    `/member_roles?member_id=eq.${profileId}&role=eq.${encodeURIComponent(role)}&select=id,club_id,deleted_at`
+  // Club officers: one club role per person. ZRR may coexist with a club role.
+  await assertRoleAssignmentLimits({
+    role,
+    clubId,
+    zone: assignedZone || input.zone,
+    excludeMemberId: profileId,
+  });
+
+  const now = new Date().toISOString();
+  const assigningZrr = role.trim().toLowerCase() === "zrr";
+  const activeRolesRaw = await supabaseFetch(
+    `/member_roles?member_id=eq.${profileId}&deleted_at=is.null&select=id,role,club_id,zone`
   );
-  const existingRoles = Array.isArray(existingRolesRaw)
-    ? [...existingRolesRaw].sort((a, b) => Number(!!a.deleted_at) - Number(!!b.deleted_at))
-    : [];
-  if (existingRoles.length === 0) {
-    await assertRoleAssignmentLimits({
-      role,
-      clubId,
-      zone: assignedZone || input.zone,
-      excludeMemberId: profileId,
+  const activeRoles = Array.isArray(activeRolesRaw) ? activeRolesRaw : [];
+  const toClear = activeRoles.filter((row: { role?: string }) => {
+    const isZrr = String(row.role || "").trim().toLowerCase() === "zrr";
+    return assigningZrr ? isZrr : !isZrr;
+  });
+  for (const row of toClear) {
+    await supabaseFetch(`/member_roles?id=eq.${row.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ deleted_at: now }),
     });
+  }
+
+  const sameRoleRowsRaw = await supabaseFetch(
+    `/member_roles?member_id=eq.${profileId}&role=eq.${encodeURIComponent(role)}&select=id,club_id,deleted_at&order=deleted_at.asc.nullsfirst,created_at.desc`
+  );
+  const sameRoleRows = Array.isArray(sameRoleRowsRaw) ? sameRoleRowsRaw : [];
+
+  if (sameRoleRows.length > 0) {
+    await supabaseFetch(`/member_roles?id=eq.${sameRoleRows[0].id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        deleted_at: null,
+        club_id: assigningZrr ? null : clubId || sameRoleRows[0].club_id || null,
+        zone: assignedZone,
+      }),
+    });
+  } else {
     await supabaseFetch("/member_roles", {
       method: "POST",
       body: JSON.stringify({
         member_id: profileId,
         role,
-        club_id: clubId,
+        club_id: assigningZrr ? null : clubId,
         zone: assignedZone,
       }),
-    });
-  } else {
-    // Reviving an existing role for the same person is fine; still check ZRR/VP/President
-    // if they were soft-deleted and another holder took the slot meanwhile.
-    if (existingRoles[0].deleted_at) {
-      await assertRoleAssignmentLimits({
-        role,
-        clubId,
-        zone: assignedZone || input.zone,
-        excludeMemberId: profileId,
-      });
-    }
-    const patch: Record<string, unknown> = { deleted_at: null };
-    if (assignedZone) patch.zone = assignedZone;
-    if (clubId) patch.club_id = clubId;
-    await supabaseFetch(`/member_roles?id=eq.${existingRoles[0].id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
     });
   }
 

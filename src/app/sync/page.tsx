@@ -1,5 +1,5 @@
 import { currentUser } from '@clerk/nextjs/server';
-import { fetchMemberRoles, isDistrictRole, linkAndLoadMemberProfile } from '@/lib/member-sync';
+import { fetchMemberRoles, hasPortalAccessRole, isDistrictRole, linkAndLoadMemberProfile } from '@/lib/member-sync';
 import { isDistrictWideAdminRole, isPrTeamRole, isZrrRole } from '@/lib/zones';
 import SyncRedirect from './SyncRedirect';
 
@@ -36,6 +36,14 @@ export default async function SyncPage() {
     }
 
     const roles = await fetchMemberRoles(profile.id);
+    if (!hasPortalAccessRole(roles)) {
+      return (
+        <SyncRedirect
+          targetUrl="/login?error=no_role"
+          message="Your account has no portal role yet. Ask a district admin to assign one."
+        />
+      );
+    }
     const isAdmin = roles.some(isDistrictRole);
     const publicationsOnly =
       roles.some(isPrTeamRole) &&

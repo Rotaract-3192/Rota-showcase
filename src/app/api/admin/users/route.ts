@@ -7,6 +7,44 @@ import { assertRoleAssignmentLimits } from '@/lib/club-officer-roles';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+const ALLOWED_ROLES = new Set([
+  'President',
+  'Vice President',
+  'Secretary',
+  'ZRR',
+  'PR Team',
+  'DRS',
+  'District Admin',
+  'Super Admin',
+]);
+
+function normalizeAssignedRole(role: unknown): string | null {
+  const value = String(role || '').trim();
+  if (!value || /^no role$/i.test(value) || /^member$/i.test(value)) return null;
+  return ALLOWED_ROLES.has(value) ? value : null;
+}
+
+function humanizeUsersApiError(status: number, errorText: string): string {
+  try {
+    const parsed = JSON.parse(errorText);
+    const code = String(parsed?.code || '');
+    const message = String(parsed?.message || '');
+    if (code === '23505' && message.includes('unq_member_roles_one_president_per_club')) {
+      return 'This club already has a President. Clear that leftover President role in Users first, then retry.';
+    }
+    if (code === '23505' && message.includes('unq_member_roles_one_vp_per_club')) {
+      return 'This club already has a Vice President. Clear that role first, then retry.';
+    }
+    if (code === '23505' && message.includes('unq_member_roles_one_secretary_per_club')) {
+      return 'Secretary unique index is still active in the database. Run migration 023 in Supabase SQL Editor, then retry.';
+    }
+    if (parsed?.message) return parsed.message;
+  } catch {
+    // fall through
+  }
+  return `Supabase error (${status}): ${errorText}`;
+}
+
 // Helper to call Supabase REST API
 async function supabaseFetch(path: string, options: RequestInit = {}) {
   const bearerToken = await generateSupabaseJWT('service_role');
@@ -14,6 +52,7 @@ async function supabaseFetch(path: string, options: RequestInit = {}) {
     'apikey': apiKey,
     'Authorization': `Bearer ${bearerToken}`,
     'Content-Type': 'application/json',
+    Prefer: 'return=representation',
     ...options.headers,
   };
 
@@ -24,7 +63,7 @@ async function supabaseFetch(path: string, options: RequestInit = {}) {
 
   if (!res.ok) {
     const errorText = await res.text();
-    throw new Error(`Supabase error (${res.status}): ${errorText}`);
+    throw new Error(humanizeUsersApiError(res.status, errorText));
   }
 
   const text = await res.text();
@@ -82,8 +121,15 @@ export async function PATCH(req: NextRequest) {
 
     if (!id) return NextResponse.json({ error: 'Missing ID' }, { status: 400 });
 
-    const assignedZone = isZrrRole(role || '') ? canonicalizeZone(zone) : null;
-    if (isZrrRole(role || '') && !assignedZone) {
+    const assignedRole = normalizeAssignedRole(role);
+    if (role && !assignedRole) {
+      return NextResponse.json({
+        error: 'Pick a valid portal role (President, Secretary, etc.). "No role" cannot be saved.',
+      }, { status: 400 });
+    }
+
+    const assignedZone = assignedRole && isZrrRole(assignedRole) ? canonicalizeZone(zone) : null;
+    if (assignedRole && isZrrRole(assignedRole) && !assignedZone) {
       return NextResponse.json({
         error: 'ZRR accounts need an assigned zone (the zone they oversee), not their home club zone.',
       }, { status: 400 });
@@ -94,10 +140,12 @@ export async function PATCH(req: NextRequest) {
       body: JSON.stringify({ first_name, last_name, phone, club_id }),
     });
 
-    if (role) {
+    let assigned: { role: string; club_id: string | null; zone: string | null } | null = null;
+
+    if (assignedRole) {
       try {
         await assertRoleAssignmentLimits({
-          role,
+          role: assignedRole,
           clubId: club_id || null,
           zone: assignedZone,
           excludeMemberId: id,
@@ -105,23 +153,69 @@ export async function PATCH(req: NextRequest) {
       } catch (uniqueErr: any) {
         return NextResponse.json({ error: uniqueErr.message }, { status: 409 });
       }
+
       const now = new Date().toISOString();
-      await supabaseFetch(`/member_roles?member_id=eq.${id}&deleted_at=is.null`, {
-        method: 'PATCH',
-        body: JSON.stringify({ deleted_at: now }),
+      const assigningZrr = isZrrRole(assignedRole);
+      // One club role per person; ZRR may coexist with a club officer role.
+      const activeRolesRaw = await supabaseFetch(
+        `/member_roles?member_id=eq.${id}&deleted_at=is.null&select=id,role,club_id,zone`
+      );
+      const activeRoles = Array.isArray(activeRolesRaw) ? activeRolesRaw : [];
+      const toClear = activeRoles.filter((row: { role?: string }) => {
+        const isZrr = isZrrRole(String(row.role || ''));
+        return assigningZrr ? isZrr : !isZrr;
       });
-      await supabaseFetch('/member_roles', {
-        method: 'POST',
-        body: JSON.stringify({
-          member_id: id,
-          role,
-          club_id: club_id || null,
-          zone: assignedZone,
-        }),
-      });
+      for (const row of toClear) {
+        await supabaseFetch(`/member_roles?id=eq.${row.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ deleted_at: now }),
+        });
+      }
+
+      const sameRoleRowsRaw = await supabaseFetch(
+        `/member_roles?member_id=eq.${id}&role=eq.${encodeURIComponent(assignedRole)}&select=id,club_id&order=deleted_at.asc.nullsfirst,created_at.desc`
+      );
+      const sameRoleRows = Array.isArray(sameRoleRowsRaw) ? sameRoleRowsRaw : [];
+
+      let row: any = null;
+      if (sameRoleRows.length > 0) {
+        row = (
+          await supabaseFetch(`/member_roles?id=eq.${sameRoleRows[0].id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              deleted_at: null,
+              club_id: assigningZrr ? null : club_id || sameRoleRows[0].club_id || null,
+              zone: assignedZone,
+            }),
+          })
+        )?.[0];
+      } else {
+        const created = await supabaseFetch('/member_roles', {
+          method: 'POST',
+          body: JSON.stringify({
+            member_id: id,
+            role: assignedRole,
+            club_id: assigningZrr ? null : club_id || null,
+            zone: assignedZone,
+          }),
+        });
+        row = Array.isArray(created) ? created[0] : created;
+      }
+
+      if (!row?.id || row.role !== assignedRole) {
+        return NextResponse.json({
+          error: `Role save did not persist (${assignedRole}). Refresh and try again.`,
+        }, { status: 500 });
+      }
+
+      assigned = {
+        role: row.role,
+        club_id: row.club_id || (assigningZrr ? null : club_id) || null,
+        zone: row.zone || assignedZone,
+      };
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, role: assigned });
   } catch (err: any) {
     const authz = jsonAuthzError(err);
     if (authz) return NextResponse.json(authz.body, { status: authz.status });

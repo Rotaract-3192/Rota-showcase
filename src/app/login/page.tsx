@@ -96,7 +96,9 @@ export default function LoginPage() {
   };
 
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const isUnauthorized = searchParams?.get("error") === "unauthorized";
+  const authError = searchParams?.get("error");
+  const isUnauthorized = authError === "unauthorized";
+  const isNoRole = authError === "no_role";
 
   return (
     <div className="relative min-h-[90vh] flex flex-col items-center justify-center px-6 py-12 overflow-hidden font-body">
@@ -106,6 +108,13 @@ export default function LoginPage() {
           ⚠️ Authentication Error: Your Clerk account is not linked to any active District Profile.
           Sign in with the exact email district approved. If you already had access, ask admin to
           resend your invite from Users — do not submit a new access request for the same email.
+        </div>
+      )}
+
+      {isNoRole && (
+        <div className="z-50 mb-6 bg-amber-500/10 border border-amber-500/50 text-amber-100 px-6 py-4 rounded-xl max-w-md w-full text-center text-sm font-bold shadow-xl animate-fade-in">
+          Your profile exists, but no portal role is assigned yet (President, Secretary, ZRR, etc.).
+          Ask a district admin to assign a role in Users before signing in again.
         </div>
       )}
 

@@ -4,7 +4,7 @@ import TopNavigation from "@/components/TopNavigation";
 import { PortalUserProvider } from "@/components/PortalUserProvider";
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { fetchMemberRoles, linkAndLoadMemberProfile } from "@/lib/member-sync";
+import { fetchMemberRoles, hasPortalAccessRole, linkAndLoadMemberProfile } from "@/lib/member-sync";
 
 export const metadata = {
   title: "Command Center | District 3192",
@@ -33,7 +33,10 @@ export default async function PortalLayout({
     }
 
     const roles = await fetchMemberRoles(profile.id);
-    const roleName = roles[0] || "Member";
+    if (!hasPortalAccessRole(roles)) {
+      redirect("/login?error=no_role");
+    }
+    const roleName = roles[0] || "Officer";
     const fullName = [profile.first_name, profile.last_name]
       .filter(Boolean)
       .join(" ");

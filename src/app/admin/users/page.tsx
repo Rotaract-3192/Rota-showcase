@@ -71,7 +71,10 @@ export default function AdminUsersPage() {
       if (Array.isArray(data)) {
         const mapped = data.map((u: any) => {
           const roleRows: UserRoleRow[] = (u.member_roles || [])
-            .filter((r: any) => r?.role)
+            .filter((r: any) => {
+              const role = String(r?.role || "").trim();
+              return role && !/^no role$/i.test(role) && !/^member$/i.test(role);
+            })
             .map((r: any) => ({
               role: String(r.role),
               zone: r.zone || "",
@@ -181,12 +184,18 @@ export default function AdminUsersPage() {
           ...editForm
         })
       });
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to update user");
+        throw new Error(json.error || "Failed to update user");
+      }
+      if (editForm.role && !json.role?.role) {
+        throw new Error("Save returned success but no role was stored. Try again after deploy.");
       }
       setEditingUser(null);
       await fetchUsers();
+      if (json.role?.role) {
+        alert(`Saved ${json.role.role} for ${editingUser.name}.`);
+      }
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Failed to update user");
@@ -758,10 +767,11 @@ export default function AdminUsersPage() {
 
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] text-slate-400 font-metadata uppercase tracking-wider font-bold">Role / Position</label>
-                {editingUser?.roles && editingUser.roles.length > 1 && (
+                {editingUser?.roles && editingUser.roles.filter((r) => r.role.toLowerCase() !== "zrr").length > 1 && (
                   <p className="text-[10px] text-amber-300/90 mb-1">
-                    This user has {editingUser.roles.length} active roles
-                    {editingUser.roles.map((r) => ` ${r.role}`).join(",")}. Saving replaces them with the single role below.
+                    Rule: one club role per person (ZRR may also stay). Extra club roles:
+                    {" "}
+                    {editingUser.roles.map((r) => r.role).join(", ")}. Saving replaces the club role you pick below.
                   </p>
                 )}
                 <select

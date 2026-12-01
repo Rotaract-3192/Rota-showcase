@@ -1,7 +1,7 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { emailsForProfileLink } from "@/lib/clerk-emails";
-import { isDistrictRole } from "@/lib/member-sync";
+import { hasPortalAccessRole, isDistrictRole } from "@/lib/member-sync";
 import { canonicalizeZone, isDistrictWideAdminRole, isPrTeamRole, isZrrRole } from "@/lib/zones";
 
 export class AuthzError extends Error {
@@ -112,7 +112,12 @@ export async function getPortalActor(): Promise<PortalActor | null> {
     .eq("member_id", profile.id)
     .is("deleted_at", null);
 
-  const roles = (roleRows || []).map((r) => r.role);
+  const roles = (roleRows || [])
+    .map((r) => r.role)
+    .filter((role) => {
+      const normalized = String(role || "").trim().toLowerCase();
+      return normalized && normalized !== "no role" && normalized !== "member";
+    });
   const roleClubId = (roleRows || []).find((r) => r.club_id)?.club_id || null;
   // ZRR scope is only member_roles.zone (the zone they oversee). Never derive it from home club.
   const zrrZone = canonicalizeZone((roleRows || []).find((r) => isZrrRole(r.role))?.zone);
@@ -138,6 +143,12 @@ export async function requirePortalActor(): Promise<PortalActor> {
   const actor = await getPortalActor();
   if (!actor) {
     throw new AuthzError("You must be signed in to continue.", 401);
+  }
+  if (!hasPortalAccessRole(actor.roles)) {
+    throw new AuthzError(
+      "Your account has no portal role yet. Ask a district admin to assign President, Secretary, or another officer role.",
+      403
+    );
   }
   return actor;
 }

@@ -136,6 +136,33 @@ export function isDistrictRole(role: string): boolean {
   return isDistrictWideAdminRole(role) || isZrrRole(role) || isPrTeamRole(role);
 }
 
+const PORTAL_ACCESS_ROLES = new Set([
+  "president",
+  "vice president",
+  "secretary",
+  "zrr",
+  "pr team",
+  "pr director",
+  "district pr",
+  "district public relations",
+  "drs",
+  "district admin",
+  "district core team",
+  "super admin",
+  "admin",
+  "administrator",
+  "district",
+]);
+
+/** True when the member has at least one role that grants portal/admin access. */
+export function hasPortalAccessRole(roles: string[] | null | undefined): boolean {
+  return (roles || []).some((role) => {
+    const normalized = String(role || "").trim().toLowerCase();
+    if (!normalized || normalized === "no role" || normalized === "member") return false;
+    return PORTAL_ACCESS_ROLES.has(normalized) || isDistrictRole(role);
+  });
+}
+
 function pickBestProfile(rows: MemberProfileRow[]): MemberProfileRow | null {
   if (!rows.length) return null;
   const unique = new Map<string, MemberProfileRow>();
