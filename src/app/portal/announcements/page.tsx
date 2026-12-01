@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import GlassPanel from "@/components/GlassPanel";
 import { Megaphone, Bell, Loader2, Calendar } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { formatDateTime } from "@/lib/format-date";
 
 interface Announcement {
   id: string;
@@ -40,21 +41,6 @@ export default function UserAnnouncementsPage() {
   useEffect(() => {
     fetchAnnouncements();
   }, []);
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const date = new Date(dateStr);
-      return date.toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch (e) {
-      return "Unknown Date";
-    }
-  };
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl mx-auto pb-12 animate-fade-in">
@@ -101,7 +87,7 @@ export default function UserAnnouncementsPage() {
                     <span className="text-[10px] text-slate-500 font-metadata uppercase tracking-wider flex items-center gap-1.5 mt-0.5">
                       <span className="text-slate-400">{item.sender}</span>
                       <span>•</span>
-                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {formatDate(item.created_at)}</span>
+                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {formatDateTime(item.created_at)}</span>
                     </span>
                   </div>
                 </div>

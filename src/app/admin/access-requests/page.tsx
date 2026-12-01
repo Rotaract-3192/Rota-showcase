@@ -5,6 +5,7 @@ import AdminDataTable from "@/components/admin/AdminDataTable";
 import { UserCheck, Shield, ThumbsUp, ThumbsDown, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
+import { formatDate } from "@/lib/format-date";
 
 interface AccessRequest {
   id: string;
@@ -164,7 +165,7 @@ export default function AdminAccessRequestsPage() {
             header: "Submitted",
             cell: (req) => (
               <span className="text-xs font-metadata text-slate-400">
-                {new Date(req.submissionDate).toLocaleDateString()}
+                {formatDate(req.submissionDate)}
               </span>
             )
           },

@@ -6,6 +6,7 @@ import { Plus, Eye, Edit, Trash2, Tent, Calendar, MapPin, User, Award } from "lu
 import GlassPanel from "@/components/GlassPanel";
 import { useInstallationList } from "@/queries/installation.queries";
 import { useDeleteInstallation } from "@/mutations/installation.mutations";
+import { formatDate } from "@/lib/format-date";
 
 export default function InstallationsPage() {
   const { data: listResult, isLoading } = useInstallationList({
@@ -66,7 +67,7 @@ export default function InstallationsPage() {
                   <tr key={item.id} className="hover:bg-navy-light/10 transition-colors">
                     <td className="py-4 px-6 font-bold flex items-center gap-2 text-white">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {new Date(item.date).toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {formatDate(item.date)}
                     </td>
                     <td className="py-4 px-6 font-bold text-white">
                       {item.name || "Untitled Installation"}

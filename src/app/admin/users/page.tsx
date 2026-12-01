@@ -7,6 +7,12 @@ import { cn } from "@/lib/utils";
 import { DISTRICT_ZONES } from "@/lib/zones";
 import { apiUrl } from "@/lib/api";
 
+interface UserRoleRow {
+  role: string;
+  zone?: string;
+  clubId?: string;
+}
+
 interface User {
   id: string;
   name: string;
@@ -16,6 +22,7 @@ interface User {
   clubName: string;
   homeClubZone?: string;
   role: string;
+  roles: UserRoleRow[];
   zone?: string;
   status: 'Active' | 'Suspended' | 'Pending';
   joinedDate: string;
@@ -62,22 +69,33 @@ export default function AdminUsersPage() {
       const data = await res.json();
       
       if (Array.isArray(data)) {
-        const mapped = data.map((u: any) => ({
-          id: u.id,
-          name: `${u.first_name || ""} ${u.last_name || ""}`.trim() || "Unknown User",
-          email: u.email || "",
-          phone: u.phone || "",
-          clubId: u.club_id || "",
-          clubName: u.clubs?.name || "No Club Affiliation",
-          homeClubZone: u.clubs?.zone || "",
-          role: (u.member_roles || []).find((r: any) => String(r.role).toLowerCase() === "zrr")?.role
-            || u.member_roles?.[0]?.role
-            || "No role",
-          zone: (u.member_roles || []).find((r: any) => String(r.role).toLowerCase() === "zrr")?.zone
-            || "",
-          status: (u.auth_id?.startsWith("pending_") ? "Pending" : "Active") as 'Active' | 'Suspended' | 'Pending',
-          joinedDate: u.created_at || new Date().toISOString()
-        }));
+        const mapped = data.map((u: any) => {
+          const roleRows: UserRoleRow[] = (u.member_roles || [])
+            .filter((r: any) => r?.role)
+            .map((r: any) => ({
+              role: String(r.role),
+              zone: r.zone || "",
+              clubId: r.club_id || "",
+            }));
+          const primary =
+            roleRows.find((r) => r.role.toLowerCase() === "zrr") ||
+            roleRows.find((r) => /president/i.test(r.role) && !/vice/i.test(r.role)) ||
+            roleRows[0];
+          return {
+            id: u.id,
+            name: `${u.first_name || ""} ${u.last_name || ""}`.trim() || "Unknown User",
+            email: u.email || "",
+            phone: u.phone || "",
+            clubId: u.club_id || "",
+            clubName: u.clubs?.name || "No Club Affiliation",
+            homeClubZone: u.clubs?.zone || "",
+            role: primary?.role || "No role",
+            roles: roleRows,
+            zone: primary?.zone || "",
+            status: (u.auth_id?.startsWith("pending_") ? "Pending" : "Active") as 'Active' | 'Suspended' | 'Pending',
+            joinedDate: u.created_at || new Date().toISOString()
+          };
+        });
         setUsers(mapped);
       }
     } catch (err) {
@@ -145,6 +163,10 @@ export default function AdminUsersPage() {
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    if (!editForm.role) {
+      alert("Select a role before saving.");
+      return;
+    }
     if (editForm.role.toLowerCase() === "zrr" && !editForm.zone) {
       alert("Select the zone this ZRR oversees (not their home club).");
       return;
@@ -232,12 +254,17 @@ export default function AdminUsersPage() {
     const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           user.clubName.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesRole = roleFilter === "All" || user.role === roleFilter;
+    const matchesRole =
+      roleFilter === "All" ||
+      user.role === roleFilter ||
+      (user.roles || []).some((r) => r.role === roleFilter);
     const matchesStatus = statusFilter === "All" || user.status === statusFilter;
     return matchesSearch && matchesRole && matchesStatus;
   });
 
-  const uniqueRoles = Array.from(new Set(users.map(u => u.role))).sort();
+  const uniqueRoles = Array.from(
+    new Set(users.flatMap((u) => (u.roles?.length ? u.roles.map((r) => r.role) : [u.role])))
+  ).sort();
   const uniqueStatuses = Array.from(new Set(users.map(u => u.status))).sort();
 
   const filterContent = isFilterOpen ? (
@@ -336,15 +363,47 @@ export default function AdminUsersPage() {
           {
             header: "Role",
             cell: (user) => {
-              const isAdmin = user.role.includes("Admin");
+              const rows = user.roles?.length
+                ? user.roles
+                : user.role && user.role !== "No role"
+                  ? [{ role: user.role, zone: user.zone, clubId: user.clubId }]
+                  : [];
+              if (!rows.length) {
+                return (
+                  <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wider uppercase border bg-slate-800/60 text-slate-500 border-slate-700">
+                    No role
+                  </span>
+                );
+              }
               return (
-                <span className={cn(
-                  "inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wider uppercase border",
-                  isAdmin ? "bg-electric-blue/10 text-electric-blue border-electric-blue/20" : "bg-slate-800 text-slate-300 border-slate-700"
-                )}>
-                  {isAdmin && <Shield className="w-3 h-3 mr-1" />}
-                  {user.role}{user.role === "ZRR" && user.zone ? ` · ${user.zone}` : ""}
-                </span>
+                <div className="flex flex-col gap-1">
+                  {rows.map((r, idx) => {
+                    const isAdmin = r.role.includes("Admin");
+                    const roleClub = r.clubId
+                      ? clubs.find((c) => c.id === r.clubId)?.name
+                      : null;
+                    const showClub =
+                      roleClub &&
+                      roleClub !== user.clubName;
+                    return (
+                      <span
+                        key={`${r.role}-${r.clubId || ""}-${idx}`}
+                        className={cn(
+                          "inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wider uppercase border",
+                          isAdmin
+                            ? "bg-electric-blue/10 text-electric-blue border-electric-blue/20"
+                            : "bg-slate-800 text-slate-300 border-slate-700"
+                        )}
+                        title={roleClub || user.clubName || undefined}
+                      >
+                        {isAdmin && <Shield className="w-3 h-3 mr-1" />}
+                        {r.role}
+                        {r.role === "ZRR" && r.zone ? ` · ${r.zone}` : ""}
+                        {showClub ? ` @ ${roleClub}` : ""}
+                      </span>
+                    );
+                  })}
+                </div>
               );
             }
           },
@@ -378,12 +437,13 @@ export default function AdminUsersPage() {
                 </button>
                 <button 
                   onClick={() => {
+                    const currentRole = user.role && user.role !== "No role" ? user.role : "";
                     setEditForm({
                       first_name: user.name.split(' ')[0] || '',
                       last_name: user.name.split(' ').slice(1).join(' ') || '',
                       phone: user.phone || '',
                       club_id: user.clubId || '',
-                      role: user.role || 'Member',
+                      role: currentRole,
                       zone: user.zone || ''
                     });
                     setEditingUser(user);
@@ -698,12 +758,19 @@ export default function AdminUsersPage() {
 
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] text-slate-400 font-metadata uppercase tracking-wider font-bold">Role / Position</label>
+                {editingUser?.roles && editingUser.roles.length > 1 && (
+                  <p className="text-[10px] text-amber-300/90 mb-1">
+                    This user has {editingUser.roles.length} active roles
+                    {editingUser.roles.map((r) => ` ${r.role}`).join(",")}. Saving replaces them with the single role below.
+                  </p>
+                )}
                 <select
                   required
                   value={editForm.role}
                   onChange={(e) => setEditForm({ ...editForm, role: e.target.value, zone: e.target.value.toLowerCase() === "zrr" ? editForm.zone : "" })}
                   className="px-3 py-2 rounded-lg bg-navy-deep border border-slate-700/60 text-white focus:outline-none focus:border-electric-blue/50 font-body appearance-none cursor-pointer font-bold"
                 >
+                  <option value="" className="bg-navy-deep text-slate-400">No role — select one…</option>
                   <option value="President" className="bg-navy-deep text-white">President</option>
                   <option value="Vice President" className="bg-navy-deep text-white">Vice President</option>
                   <option value="Secretary" className="bg-navy-deep text-white">Secretary</option>

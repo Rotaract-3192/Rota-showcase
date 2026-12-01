@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { Bell, Check, Clock, X } from "lucide-react";
+import { formatDate } from "@/lib/format-date";
 
 interface Notification {
   id: string;
@@ -136,7 +137,7 @@ export default function NotificationDropdown() {
                         <p className="text-sm font-medium text-slate-200 truncate">{notification.title}</p>
                         <span className="text-[10px] text-slate-500 whitespace-nowrap flex items-center gap-1 mt-0.5">
                           <Clock className="w-2.5 h-2.5" />
-                          {new Date(notification.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                          {formatDate(notification.created_at)}
                         </span>
                       </div>
                       <p className="text-xs text-slate-400 line-clamp-2">{notification.message}</p>

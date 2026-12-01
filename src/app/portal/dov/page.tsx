@@ -6,6 +6,7 @@ import { Plus, Eye, Edit, Trash2, Award, Calendar, BarChart, FileText } from "lu
 import GlassPanel from "@/components/GlassPanel";
 import { useDovList } from "@/queries/dov.queries";
 import { useDeleteDov } from "@/mutations/dov.mutations";
+import { formatDate } from "@/lib/format-date";
 
 export default function DovPage() {
   const { data: listResult, isLoading } = useDovList({
@@ -65,7 +66,7 @@ export default function DovPage() {
                   <tr key={item.id} className="hover:bg-navy-light/10 transition-colors">
                     <td className="py-4 px-6 font-bold flex items-center gap-2 text-white">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {new Date(item.date).toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {formatDate(item.date)}
                     </td>
                     <td className="py-4 px-6 text-center font-bold text-electric-blue">
                       <BarChart className="w-3.5 h-3.5 text-slate-500 inline mr-1.5" />

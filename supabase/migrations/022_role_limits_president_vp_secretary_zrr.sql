@@ -7,6 +7,7 @@
 --   DRS / Admin      → unlimited
 
 -- Allow multiple Secretaries
+DROP INDEX IF EXISTS public.unq_member_roles_one_secretary_per_club;
 DROP INDEX IF EXISTS unq_member_roles_one_secretary_per_club;
 
 -- Soft-delete duplicate Vice Presidents (keep newest)

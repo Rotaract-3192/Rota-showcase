@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Project, useStore } from "@/store/useStore";
 import GlassPanel from "./GlassPanel";
 import { Users, Clock, Award, Calendar } from "lucide-react";
+import { formatDate } from "@/lib/format-date";
 
 interface ProjectCardProps {
   project: Project;
@@ -12,14 +13,6 @@ interface ProjectCardProps {
 
 export default function ProjectCard({ project }: ProjectCardProps) {
   const setSelectedProjectId = useStore((state) => state.setSelectedProjectId);
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
 
   return (
     <GlassPanel

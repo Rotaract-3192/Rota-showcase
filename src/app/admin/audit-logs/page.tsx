@@ -5,6 +5,7 @@ import GlassPanel from "@/components/GlassPanel";
 import { ClipboardList, Terminal, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { auditActorName, describeAuditAction } from "@/lib/audit-log";
+import { formatDateTime } from "@/lib/format-date";
 
 export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -40,7 +41,7 @@ export default function AdminAuditLogsPage() {
               user: actorName,
               action: userActionDesc,
               ip: log.member_profiles?.email || "System",
-              timestamp: new Date(log.created_at).toLocaleString(),
+              timestamp: formatDateTime(log.created_at),
               severity
             };
           });

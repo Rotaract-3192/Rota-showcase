@@ -5,6 +5,7 @@ import GlassPanel from "@/components/GlassPanel";
 import { Users, Plus, X, Trash2, Mail, Phone, Loader2, Search } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 
 interface MemberRole {
   id: string;
@@ -220,7 +221,7 @@ export default function PortalMembersPage() {
                             {member.first_name} {member.last_name}
                           </div>
                           <div className="text-[10px] text-slate-500 font-metadata">
-                            Added: {new Date(member.created_at).toLocaleDateString()}
+                            Added: {formatDate(member.created_at)}
                           </div>
                         </div>
                       </div>

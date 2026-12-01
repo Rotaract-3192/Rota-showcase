@@ -7,6 +7,30 @@ import { canonicalizeZone } from "@/lib/zones";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+function humanizeSupabaseError(status: number, errorText: string): string {
+  try {
+    const parsed = JSON.parse(errorText);
+    const code = String(parsed?.code || "");
+    const message = String(parsed?.message || "");
+    if (code === "23505" && message.includes("unq_member_roles_one_secretary_per_club")) {
+      return (
+        "This club already has a Secretary in the database (old one-Secretary limit is still active). " +
+        "Run migration 023 in Supabase SQL Editor to allow multiple Secretaries, then retry."
+      );
+    }
+    if (code === "23505" && message.includes("unq_member_roles_one_president_per_club")) {
+      return "This club already has a President. Change or remove that person first.";
+    }
+    if (code === "23505" && message.includes("unq_member_roles_one_vp_per_club")) {
+      return "This club already has a Vice President. Change or remove that person first.";
+    }
+    if (parsed?.message) return parsed.message;
+  } catch {
+    // fall through
+  }
+  return `Supabase error (${status}): ${errorText}`;
+}
+
 async function supabaseFetch(path: string, options: RequestInit = {}) {
   const bearerToken = await generateSupabaseJWT("service_role");
   const res = await fetch(`${supabaseUrl}/rest/v1${path}`, {
@@ -21,7 +45,7 @@ async function supabaseFetch(path: string, options: RequestInit = {}) {
 
   if (!res.ok) {
     const errorText = await res.text();
-    throw new Error(`Supabase error (${res.status}): ${errorText}`);
+    throw new Error(humanizeSupabaseError(res.status, errorText));
   }
 
   const text = await res.text();

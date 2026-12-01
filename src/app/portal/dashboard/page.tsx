@@ -30,6 +30,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { formatDate } from "@/lib/format-date";
 
 const COLORS = ["#00f0ff", "#0088fe", "#00c49f", "#ffbb28", "#ff8042"];
 
@@ -292,7 +293,7 @@ export default function DashboardPage() {
                         {ann.content}
                       </p>
                       <span className="text-[9px] text-slate-500 font-metadata block mt-2 uppercase tracking-wider">
-                        {ann.sender} • {new Date(ann.created_at).toLocaleDateString()}
+                        {ann.sender} • {formatDate(ann.created_at)}
                       </span>
                     </div>
                   </div>

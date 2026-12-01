@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, Clock, FileText, Loader2 } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
 import { useMeeting } from "@/queries/meeting.queries";
+import { formatDate } from "@/lib/format-date";
 
 export default function MeetingViewPage() {
   const params = useParams();
@@ -52,7 +53,7 @@ export default function MeetingViewPage() {
               <Calendar className="w-3.5 h-3.5" /> Date
             </span>
             <span className="text-slate-200 font-medium">
-              {new Date(meeting.date).toLocaleDateString("en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {formatDate(meeting.date)}
             </span>
           </div>
           

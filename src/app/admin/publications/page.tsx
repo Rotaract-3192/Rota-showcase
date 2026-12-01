@@ -19,6 +19,7 @@ import { apiUrl } from "@/lib/api";
 import ReportingPeriodSelect from "@/components/admin/ReportingPeriodSelect";
 import { currentMonthPeriod, inPeriod, periodRange } from "@/lib/reporting-period";
 import { AVENUES_OF_SERVICE, activityMatchesAvenue } from "@/lib/avenues";
+import { formatDate } from "@/lib/format-date";
 
 interface PublicationRequest {
   id: string;
@@ -239,7 +240,7 @@ export default function AdminPublicationsPage() {
                       <p className="font-bold text-white">{item.title}</p>
                       <p className="text-[10px] text-slate-500">
                         {item.club} · {item.edition}
-                        {item.date ? ` · ${new Date(item.date).toLocaleDateString("en-IN")}` : ""}
+                        {item.date ? ` · ${formatDate(item.date)}` : ""}
                       </p>
                     </div>
                     {item.fileUrl ? (
@@ -303,7 +304,7 @@ export default function AdminPublicationsPage() {
                           {item.club}
                           {item.zone ? ` · ${item.zone}` : ""} · {item.category} · {item.status}
                           {item.date
-                            ? ` · ${new Date(item.date).toLocaleDateString("en-IN")}`
+                            ? ` · ${formatDate(item.date)}`
                             : ""}
                           {photos.length ? ` · ${photos.length} photo${photos.length > 1 ? "s" : ""}` : ""}
                         </p>
@@ -371,7 +372,7 @@ export default function AdminPublicationsPage() {
                   <span className="text-[9px] text-slate-500 font-metadata uppercase tracking-wider font-bold">Date</span>
                   <span className="text-sm font-bold text-white flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-electric-blue" />
-                    {selected.date ? new Date(selected.date).toLocaleDateString("en-IN") : "—"}
+                    {selected.date ? formatDate(selected.date) : "—"}
                   </span>
                 </div>
                 <div className="flex flex-col gap-0.5">

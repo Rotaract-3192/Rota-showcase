@@ -67,6 +67,7 @@ export async function findExistingClubOfficer(
     if (!profile || profile.deleted_at) continue;
     if (excludeMemberId && row.member_id === excludeMemberId) continue;
 
+    // Prefer the role's club_id; fall back to home club only when the role row has none.
     const scopedClub = row.club_id || profile.club_id;
     if (scopedClub !== clubId) continue;
 
@@ -145,7 +146,9 @@ export async function assertRoleAssignmentLimits(options: {
     if (existing) {
       const who = existing.email ? `${existing.name} (${existing.email})` : existing.name;
       throw new Error(
-        `This club already has a ${role}: ${who}. Change or remove that person first — each club may only have one ${role}.`
+        `This club already has a ${role}: ${who}. ` +
+          `They may also hold another role elsewhere — open Users, search their email, and clear the leftover ${role} for this club first. ` +
+          `Each club may only have one ${role}.`
       );
     }
     return;

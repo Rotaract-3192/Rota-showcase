@@ -17,16 +17,25 @@ import { useActivityList, useDeleteActivity, activityKeys } from "@/queries/acti
 import { useQueryClient } from "@tanstack/react-query";
 import ActivityDetailModal from "@/components/ActivityDetailModal";
 import { useRouter } from "next/navigation";
+import { formatDate } from "@/lib/format-date";
 
 interface Project {
   id: string;
   title: string;
   coverImage: string;
-  uploadDate: string;
+  projectDate: string;
   avenueOfService: string;
   impactScore: number;
   status: string;
   adminRemoved: boolean;
+}
+
+function mapActivityStatus(activity: any): string {
+  if (activity.removed_by_admin || activity.admin_removed_reason) return "Deleted by Admin";
+  if (activity.status === "PUBLISHED") return "Published";
+  if (activity.status === "CANCELLED") return "Cancelled";
+  // New reports stay DRAFT until a district admin approves them for the public showcase.
+  return "Pending Review";
 }
 
 export default function ActivitiesPage() {
@@ -44,21 +53,15 @@ export default function ActivitiesPage() {
       id: activity.id,
       title: activity.title || "Untitled Activity",
       coverImage: activity.cover_image || "https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=800&q=80",
-      uploadDate: activity.created_at || new Date().toISOString(),
+      projectDate: activity.start_time || activity.created_at || new Date().toISOString(),
       avenueOfService: activity.avenues?.[0] || "General",
       impactScore: activity.status === 'PUBLISHED' ? 100 : 50,
-      status: activity.removed_by_admin || activity.admin_removed_reason
-        ? "Deleted by Admin"
-        : activity.status === "PUBLISHED"
-          ? "Published"
-          : activity.status === "CANCELLED"
-            ? "Cancelled"
-            : "Draft",
+      status: mapActivityStatus(activity),
       adminRemoved: Boolean(activity.removed_by_admin),
     }));
   }, [listResult?.data]);
 
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "projectDate", desc: true }]);
   const [globalFilter, setGlobalFilter] = useState("");
 
   const columns = React.useMemo<ColumnDef<Project>[]>(() => [
@@ -91,11 +94,20 @@ export default function ActivitiesPage() {
       ),
     },
     {
-      accessorKey: "uploadDate",
-      header: "Date",
+      accessorKey: "projectDate",
+      header: ({ column }) => (
+        <button
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          className="flex items-center gap-1 font-bold text-slate-300 hover:text-white"
+        >
+          Project Date
+          <ArrowUpDown className="w-3 h-3" />
+        </button>
+      ),
+      sortingFn: "datetime",
       cell: ({ row }) => (
         <span className="text-xs text-slate-400">
-          {new Date(row.original.uploadDate).toLocaleDateString()}
+          {formatDate(row.original.projectDate)}
         </span>
       ),
     },
@@ -109,7 +121,7 @@ export default function ActivitiesPage() {
       ),
     },
     {
-      accessorKey: "impactScore",
+      accessorKey: "status",
       header: "Status",
       cell: ({ row }) => (
         <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -117,7 +129,9 @@ export default function ActivitiesPage() {
             ? "bg-rose-500/10 border border-rose-500/20 text-rose-400"
             : row.original.status === "Published"
               ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-              : "bg-slate-500/10 border border-slate-500/20 text-slate-300"
+              : row.original.status === "Pending Review"
+                ? "bg-amber-500/10 border border-amber-500/20 text-amber-300"
+                : "bg-slate-500/10 border border-slate-500/20 text-slate-300"
         }`}>
           {row.original.status}
         </span>

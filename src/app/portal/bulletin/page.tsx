@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Upload, FileText, CheckCircle2, ArrowRight, ExternalLink } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
+import { formatDateTime } from "@/lib/format-date";
 
 function isPdfFile(file: File) {
   const type = (file.type || "").toLowerCase();
@@ -218,7 +219,7 @@ export default function BulletinUploadPage() {
                   <p className="font-bold text-white">{item.title}</p>
                   <p className="text-[10px] text-slate-500">
                     {item.edition}
-                    {item.created_at ? ` · ${new Date(item.created_at).toLocaleString("en-IN")}` : ""}
+                    {item.created_at ? ` · ${formatDateTime(item.created_at)}` : ""}
                   </p>
                 </div>
                 {item.file_url ? (

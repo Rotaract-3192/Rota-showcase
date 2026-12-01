@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import ReportingPeriodSelect from "@/components/admin/ReportingPeriodSelect";
 import { currentMonthPeriod } from "@/lib/reporting-period";
+import { formatDate } from "@/lib/format-date";
 
 interface Meeting {
   id: string;
@@ -286,7 +287,7 @@ export default function AdminOperationsPage() {
                   {filteredData.map((item: any) => (
                     <tr key={item.id} className="hover:bg-slate-800/20 transition-colors">
                       <td className="px-5 py-3 font-bold text-slate-200">{item.clubs?.name || "Unknown Club"}</td>
-                      <td className="px-5 py-3 text-xs text-slate-400">{new Date(item.date).toLocaleDateString()}</td>
+                      <td className="px-5 py-3 text-xs text-slate-400">{formatDate(item.date)}</td>
 
                       {activeTab === "meetings" && (
                         <>
@@ -388,7 +389,7 @@ export default function AdminOperationsPage() {
                 </div>
                 <div>
                   <span className="text-[10px] font-metadata font-bold text-slate-500 uppercase tracking-widest block">Event Date</span>
-                  <span className="text-sm text-slate-300">{new Date(selectedItem.data.date).toLocaleDateString()}</span>
+                  <span className="text-sm text-slate-300">{formatDate(selectedItem.data.date)}</span>
                 </div>
               </div>
 

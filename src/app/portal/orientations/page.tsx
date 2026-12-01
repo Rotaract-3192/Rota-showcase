@@ -6,6 +6,7 @@ import { Plus, Eye, Edit, Trash2, BookOpen, Calendar, User, Users, Clipboard } f
 import GlassPanel from "@/components/GlassPanel";
 import { useOrientationList } from "@/queries/orientation.queries";
 import { useDeleteOrientation } from "@/mutations/orientation.mutations";
+import { formatDate } from "@/lib/format-date";
 
 export default function OrientationsPage() {
   const { data: listResult, isLoading } = useOrientationList({
@@ -66,7 +67,7 @@ export default function OrientationsPage() {
                   <tr key={item.id} className="hover:bg-navy-light/10 transition-colors">
                     <td className="py-4 px-6 font-bold flex items-center gap-2 text-white">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {new Date(item.date).toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {formatDate(item.date)}
                     </td>
                     <td className="py-4 px-6 font-medium">
                       <User className="w-3.5 h-3.5 text-slate-500 inline mr-1.5" />

@@ -5,6 +5,7 @@ import { useStore } from "@/store/useStore";
 import { useShallow } from "zustand/react/shallow";
 import { X, Calendar, MapPin, Users, Clock, ShieldCheck, Heart, CircleDollarSign, Download } from "lucide-react";
 import GlassPanel from "./GlassPanel";
+import { formatDate } from "@/lib/format-date";
 
 export default function ProjectDetailModal() {
   const { selectedProjectId, setSelectedProjectId, projects } = useStore(useShallow((state) => ({
@@ -33,14 +34,6 @@ export default function ProjectDetailModal() {
   }, [selectedProjectId, setSelectedProjectId]);
 
   if (!project) return null;
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6">

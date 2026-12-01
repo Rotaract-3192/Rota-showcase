@@ -6,6 +6,7 @@ import { Plus, Eye, Edit, Trash2, Users, Calendar, Clock, FileText } from "lucid
 import GlassPanel from "@/components/GlassPanel";
 import { useMeetingList } from "@/queries/meeting.queries";
 import { useDeleteMeeting } from "@/mutations/meeting.mutations";
+import { formatDate } from "@/lib/format-date";
 
 export default function MeetingsPage() {
   const { data: listResult, isLoading } = useMeetingList({
@@ -65,7 +66,7 @@ export default function MeetingsPage() {
                   <tr key={item.id} className="hover:bg-navy-light/10 transition-colors">
                     <td className="py-4 px-6 font-bold flex items-center gap-2 text-white">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {new Date(item.date).toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {formatDate(item.date)}
                     </td>
                     <td className="py-4 px-6 text-center font-bold text-electric-blue">
                       <Clock className="w-3.5 h-3.5 text-slate-500 inline mr-1.5" />

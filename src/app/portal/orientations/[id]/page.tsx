@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, User, Users, Clipboard, Loader2, MapPin, Clock } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
 import { useOrientation } from "@/queries/orientation.queries";
+import { formatDate } from "@/lib/format-date";
 
 export default function OrientationViewPage() {
   const params = useParams();
@@ -52,7 +53,7 @@ export default function OrientationViewPage() {
               <Calendar className="w-3.5 h-3.5" /> Date
             </span>
             <span className="text-slate-200 font-medium">
-              {new Date(orientation.date).toLocaleDateString("en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {formatDate(orientation.date)}
             </span>
           </div>
           

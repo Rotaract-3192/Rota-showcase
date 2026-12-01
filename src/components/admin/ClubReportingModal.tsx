@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { X, Search, Download, Copy, Check, Mail, Phone } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
+import { formatDate } from "@/lib/format-date";
 
 type Contact = { name: string; email: string | null; phone: string | null };
 
@@ -110,7 +111,7 @@ export default function ClubReportingModal({
         row.reported ? "Reported" : "Not reported",
         row.reports,
         row.published,
-        row.lastReportDate ? new Date(row.lastReportDate).toLocaleDateString("en-IN") : "",
+        row.lastReportDate ? formatDate(row.lastReportDate) : "",
         row.president?.name,
         row.president?.email,
         row.president?.phone,
@@ -216,7 +217,7 @@ export default function ClubReportingModal({
                       </p>
                       {row.lastReportDate && (
                         <p className="text-[10px] text-slate-500">
-                          Latest project {new Date(row.lastReportDate).toLocaleDateString("en-IN")}
+                          Latest project {formatDate(row.lastReportDate)}
                         </p>
                       )}
                     </div>

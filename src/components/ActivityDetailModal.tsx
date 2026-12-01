@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { useActivity } from "@/queries/activity.queries";
 import { X, Calendar, MapPin, Users, Clock, CircleDollarSign, Loader2, Image as ImageIcon } from "lucide-react";
+import { formatDate } from "@/lib/format-date";
 
 export default function ActivityDetailModal({ activityId, onClose }: { activityId: string; onClose: () => void }) {
   const { data: activity, isLoading } = useActivity(activityId);
@@ -80,8 +81,8 @@ export default function ActivityDetailModal({ activityId, onClose }: { activityI
                 </h2>
                 <p className="text-sm font-metadata text-slate-300 mt-2 flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-electric-blue" />
-                  {new Date(activity.start_time).toLocaleDateString()}
-                  {activity.end_time && activity.end_time !== activity.start_time && ` - ${new Date(activity.end_time).toLocaleDateString()}`}
+                  {formatDate(activity.start_time)}
+                  {activity.end_time && activity.end_time !== activity.start_time && ` - ${formatDate(activity.end_time)}`}
                 </p>
               </div>
             </div>

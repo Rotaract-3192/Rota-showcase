@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import GlassPanel from "@/components/GlassPanel";
 import { Megaphone, Plus, Bell, Clock, Send, Eye, X, Trash2, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatRelativeTime } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 
 interface Announcement {
@@ -117,25 +117,6 @@ export default function AdminAnnouncementsPage() {
     }
   };
 
-  // Helper to format date
-  const formatDate = (dateStr: string) => {
-    try {
-      const date = new Date(dateStr);
-      const diffMs = Date.now() - date.getTime();
-      const diffMins = Math.floor(diffMs / (1000 * 60));
-      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffMins < 60) return `${diffMins} min${diffMins !== 1 ? 's' : ''} ago`;
-      if (diffHours < 24) return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
-      if (diffDays < 7) return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
-      
-      return date.toLocaleDateString();
-    } catch (e) {
-      return "Unknown time";
-    }
-  };
-
   return (
     <div className="flex flex-col gap-6 max-w-[1200px] mx-auto pb-12 animate-fade-in relative">
       
@@ -194,7 +175,7 @@ export default function AdminAnnouncementsPage() {
                   <div>
                     <h3 className="font-headline text-base font-bold text-white leading-tight">{item.title}</h3>
                     <span className="text-[10px] text-slate-500 font-metadata uppercase tracking-wider">
-                      {item.sender} • {formatDate(item.created_at)}
+                      {item.sender} • {formatRelativeTime(item.created_at)}
                     </span>
                   </div>
                 </div>

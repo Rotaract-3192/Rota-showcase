@@ -10,6 +10,7 @@ import { canonicalizeZone, DISTRICT_ZONES, isDistrictWideAdminRole } from "@/lib
 import { AVENUES_OF_SERVICE, activityMatchesAvenue } from "@/lib/avenues";
 import ReportingPeriodSelect from "@/components/admin/ReportingPeriodSelect";
 import { currentMonthPeriod } from "@/lib/reporting-period";
+import { formatDate } from "@/lib/format-date";
 
 interface Activity {
   id: string;
@@ -74,7 +75,7 @@ export default function AdminActivitiesPage() {
           reporterName: act.reporter_name || "",
           reporterEmail: act.reporter_email || "",
           title: act.title,
-          date: act.start_time ? new Date(act.start_time).toLocaleDateString("en-US", { month: 'short', day: 'numeric', year: 'numeric' }) : "N/A",
+          date: act.start_time ? formatDate(act.start_time) : "N/A",
           status: (act.status === 'PUBLISHED' ? 'Approved' : act.status === 'CANCELLED' ? 'Cancelled' : 'Pending') as 'Approved' | 'Pending' | 'Cancelled',
           priority: (act.status === 'DRAFT' ? 'High' : 'Normal') as 'High' | 'Normal',
           description: act.description || "No description provided.",
@@ -177,7 +178,7 @@ export default function AdminActivitiesPage() {
       
       doc.setFontSize(8);
       doc.setTextColor(150);
-      doc.text(`Generated via Command Center Admin Panel on: ${new Date().toLocaleString()}`, 14, 280);
+      doc.text(`Generated via Command Center Admin Panel on: ${formatDate(new Date())}`, 14, 280);
       
       doc.save(`Activity_Report_${act.title.replace(/[^a-z0-9]/gi, '_')}.pdf`);
     } else {
@@ -195,7 +196,7 @@ DESCRIPTION:
 ${act.description}
 
 --------------------------------------------------
-Generated via Command Center Admin Panel on: ${new Date().toLocaleString()}
+Generated via Command Center Admin Panel on: ${formatDate(new Date())}
 `;
       const blob = new Blob([reportContent], { type: "text/plain;charset=utf-8;" });
       const url = URL.createObjectURL(blob);

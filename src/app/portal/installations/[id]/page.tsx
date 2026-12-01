@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, User, MapPin, Clipboard, Loader2, Award } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
 import { useInstallation } from "@/queries/installation.queries";
+import { formatDate } from "@/lib/format-date";
 
 export default function InstallationViewPage() {
   const params = useParams();
@@ -52,7 +53,7 @@ export default function InstallationViewPage() {
               <Calendar className="w-3.5 h-3.5" /> Date
             </span>
             <span className="text-slate-200 font-medium">
-              {new Date(installation.date).toLocaleDateString("en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {formatDate(installation.date)}
             </span>
           </div>
           

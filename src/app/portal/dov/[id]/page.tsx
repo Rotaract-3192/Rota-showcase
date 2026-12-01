@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, FileText, Loader2, Award, User } from "lucide-react";
 import GlassPanel from "@/components/GlassPanel";
 import { useDov } from "@/queries/dov.queries";
+import { formatDate } from "@/lib/format-date";
 
 export default function DovViewPage() {
   const params = useParams();
@@ -52,7 +53,7 @@ export default function DovViewPage() {
               <Calendar className="w-3.5 h-3.5" /> Date
             </span>
             <span className="text-slate-200 font-medium">
-              {new Date(dov.date).toLocaleDateString("en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {formatDate(dov.date)}
             </span>
           </div>
           

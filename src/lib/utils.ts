@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { formatDate } from "@/lib/format-date";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -21,5 +22,5 @@ export function formatRelativeTime(dateInput: string | Date): string {
   const diffInDays = Math.floor(diffInHours / 24);
   if (diffInDays < 7) return `${diffInDays}d ago`;
   
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatDate(date);
 }
