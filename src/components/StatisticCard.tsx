@@ -28,6 +28,9 @@ export default function StatisticCard({
 }: StatisticCardProps) {
   const [count, setCount] = useState(0);
   const elementRef = useRef<HTMLDivElement>(null);
+  const visibleRef = useRef(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   useEffect(() => {
     const el = elementRef.current;
@@ -35,19 +38,18 @@ export default function StatisticCard({
 
     let cancelled = false;
     let raf = 0;
-    let started = false;
 
     const animateTo = (target: number) => {
-      if (started) return;
-      started = true;
       let startTime: number | null = null;
+      const from = 0;
+      cancelAnimationFrame(raf);
 
       const tick = (timestamp: number) => {
         if (cancelled) return;
         if (!startTime) startTime = timestamp;
         const percentage = Math.min((timestamp - startTime) / duration, 1);
         const easeProgress = percentage * (2 - percentage);
-        setCount(Math.floor(easeProgress * target));
+        setCount(Math.floor(from + easeProgress * (target - from)));
 
         if (percentage < 1) {
           raf = requestAnimationFrame(tick);
@@ -59,11 +61,16 @@ export default function StatisticCard({
       raf = requestAnimationFrame(tick);
     };
 
+    const runIfVisible = () => {
+      if (!visibleRef.current) return;
+      animateTo(valueRef.current);
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          observer.disconnect();
-          animateTo(value);
+          visibleRef.current = true;
+          runIfVisible();
         }
       },
       { threshold: 0.1 }
@@ -72,10 +79,9 @@ export default function StatisticCard({
     observer.observe(el);
 
     const rect = el.getBoundingClientRect();
-    const alreadyVisible = rect.top < window.innerHeight && rect.bottom > 0;
-    if (alreadyVisible) {
-      observer.disconnect();
-      animateTo(value);
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      visibleRef.current = true;
+      runIfVisible();
     }
 
     return () => {
@@ -92,7 +98,6 @@ export default function StatisticCard({
         glowColor="blue"
         className={cn("flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 md:gap-5 p-3 sm:p-4 md:p-6 min-w-0 w-full", className)}
       >
-        {/* Icon boundary container */}
         <div
           className={cn(
             "flex shrink-0 items-center justify-center w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-xl bg-electric-blue/5 border border-electric-blue/15 text-electric-blue shadow-sm shadow-electric-blue/5",
@@ -101,8 +106,7 @@ export default function StatisticCard({
         >
           <Icon className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
         </div>
-  
-        {/* Numerical Data Column */}
+
         <div className="flex flex-col gap-0.5 min-w-0 w-full">
           <span className="text-[9px] sm:text-[10px] text-slate-500 font-metadata font-bold uppercase tracking-wider leading-tight">
             {label}

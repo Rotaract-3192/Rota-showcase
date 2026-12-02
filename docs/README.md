@@ -8,9 +8,11 @@
 
 | Document | Purpose | Audience |
 |----------|---------|----------|
+| [PORTAL_RBAC_OPS](./PORTAL_RBAC_OPS.md) | Live portal role rules for admins (caps, no-role gate, invites) | District admins, ZRRs, maintainers |
 | [L1 — System Overview](./L1_Architecture_Overview.md) | Big picture: what the system is and why | Stakeholders, DG, new team members |
 | [L2 — Service Design](./L2_Service_Architecture.md) | What each service does and how they connect | Developers, tech leads |
 | [L3 — Data, Storage & Integrations](./L3_Data_Storage_Integrations.md) | Database schema, storage, all integration flows | Backend developers, DevOps |
+| [L7 — RBAC Permissions](./L7_RBAC_Permissions.md) | Architecture RBAC model (v2, Clerk + PortalActor) | Security / backend |
 
 ---
 

@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { AVENUES_OF_SERVICE, activityMatchesAvenue } from "@/lib/avenues";
 import ReportingPeriodSelect from "@/components/admin/ReportingPeriodSelect";
-import { currentMonthPeriod } from "@/lib/reporting-period";
 import { canonicalizeZone, DISTRICT_ZONES, isDistrictWideAdminRole } from "@/lib/zones";
 import { apiUrl } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
@@ -48,7 +47,7 @@ export default function AdminProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAvenue, setSelectedAvenue] = useState("All");
-  const [selectedPeriod, setSelectedPeriod] = useState(currentMonthPeriod());
+  const [selectedPeriod, setSelectedPeriod] = useState("ry");
   const [selectedZone, setSelectedZone] = useState("All");
   const [selectedProject, setSelectedProject] = useState<AdminProject | null>(null);
 

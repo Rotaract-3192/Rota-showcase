@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { 
   LayoutDashboard, 
   BarChart4, 
@@ -19,7 +20,8 @@ import {
   BrainCircuit,
   LogOut,
   UserCircle,
-  Briefcase
+  Briefcase,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -64,8 +66,23 @@ export default function AdminSidebar({
   user,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const { signOut } = useClerk();
+  const [signingOut, setSigningOut] = useState(false);
   const navItems = access === "publications" ? PR_NAV : FULL_NAV;
   const homeHref = access === "publications" ? "/admin/publications" : "/admin/dashboard";
+
+  const handleExit = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    onClose?.();
+    try {
+      await signOut({ redirectUrl: "/" });
+    } catch (err) {
+      console.error("Admin sign-out failed:", err);
+      setSigningOut(false);
+      window.location.href = "/";
+    }
+  };
 
   return (
     <aside 
@@ -139,14 +156,15 @@ export default function AdminSidebar({
           </div>
         </Link>
         
-        <Link 
-          href="/"
-          onClick={onClose}
-          className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 font-metadata font-bold hover:bg-red-500/10 rounded-lg transition-colors"
+        <button
+          type="button"
+          onClick={handleExit}
+          disabled={signingOut}
+          className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 font-metadata font-bold hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-60"
         >
-          <LogOut className="w-3.5 h-3.5" />
-          Exit Command Center
-        </Link>
+          {signingOut ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />}
+          {signingOut ? "Signing out…" : "Exit Command Center"}
+        </button>
       </div>
     </aside>
   );

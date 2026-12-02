@@ -73,6 +73,56 @@ async function uniqueSlug(base: string) {
   return `${base}-${Date.now()}`;
 }
 
+export async function PATCH(req: NextRequest) {
+  try {
+    const actor = await requireAdminActor();
+    if (!actor.isDistrictWide) {
+      throw new AuthzError("Only DRS / District Admin can update club zone.", 403);
+    }
+
+    const body = await req.json();
+    const id = String(body.id || "").trim();
+    const zone = canonicalizeZone(body.zone);
+
+    if (!id) {
+      return NextResponse.json({ error: "Club id is required." }, { status: 400 });
+    }
+    if (!zone) {
+      return NextResponse.json(
+        { error: "Select a zone (Arnava, Pravaha, Taranga, Varuna, Sagara, or Samudhra)." },
+        { status: 400 }
+      );
+    }
+
+    const result = await rest(`/clubs?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ zone }),
+    });
+
+    if (!result.ok) {
+      const detail =
+        typeof result.body === "object" && result.body
+          ? JSON.stringify(result.body)
+          : result.raw || "Failed to update club";
+      console.error("PATCH /api/admin/clubs supabase error:", detail);
+      throw new Error(detail);
+    }
+
+    const club = Array.isArray(result.body) ? result.body[0] : result.body;
+    if (!club?.id) {
+      return NextResponse.json({ error: "Club not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, club });
+  } catch (err: any) {
+    const authz = jsonAuthzError(err);
+    if (authz) return NextResponse.json(authz.body, { status: authz.status });
+    console.error("PATCH /api/admin/clubs error:", err);
+    return NextResponse.json({ error: err.message || "Failed to update club" }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const actor = await requireAdminActor();

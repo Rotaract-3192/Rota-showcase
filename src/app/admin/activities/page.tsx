@@ -9,7 +9,6 @@ import { useAuthContext } from "@/components/providers/auth-provider";
 import { canonicalizeZone, DISTRICT_ZONES, isDistrictWideAdminRole } from "@/lib/zones";
 import { AVENUES_OF_SERVICE, activityMatchesAvenue } from "@/lib/avenues";
 import ReportingPeriodSelect from "@/components/admin/ReportingPeriodSelect";
-import { currentMonthPeriod } from "@/lib/reporting-period";
 import { formatDate } from "@/lib/format-date";
 
 interface Activity {
@@ -49,7 +48,9 @@ export default function AdminActivitiesPage() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
   const [selectedZone, setSelectedZone] = useState<string>("All");
   const [selectedAvenue, setSelectedAvenue] = useState<string>("All");
-  const [selectedPeriod, setSelectedPeriod] = useState<string>(currentMonthPeriod());
+  // "ry" = current Rotary year (Jul–Jun). Dashboard pending is all-time; year default
+  // surfaces pending without hiding earlier months the way "current month" did.
+  const [selectedPeriod, setSelectedPeriod] = useState<string>("ry");
 
   // Set default zone if user is ZRR
   useEffect(() => {

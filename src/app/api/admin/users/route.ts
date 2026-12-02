@@ -3,25 +3,13 @@ import { generateSupabaseJWT } from '@/lib/jwt';
 import { canonicalizeZone, isZrrRole } from '@/lib/zones';
 import { jsonAuthzError, requireAdminActor } from '@/lib/portal-auth';
 import { assertRoleAssignmentLimits } from '@/lib/club-officer-roles';
+import { normalizePortalRole } from '@/lib/portal-roles';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-const ALLOWED_ROLES = new Set([
-  'President',
-  'Vice President',
-  'Secretary',
-  'ZRR',
-  'PR Team',
-  'DRS',
-  'District Admin',
-  'Super Admin',
-]);
-
 function normalizeAssignedRole(role: unknown): string | null {
-  const value = String(role || '').trim();
-  if (!value || /^no role$/i.test(value) || /^member$/i.test(value)) return null;
-  return ALLOWED_ROLES.has(value) ? value : null;
+  return normalizePortalRole(role);
 }
 
 function nullIfEmptyUuid(value: unknown): string | null {

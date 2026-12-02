@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import AdminDataTable from "@/components/admin/AdminDataTable";
 import GlassPanel from "@/components/GlassPanel";
 import { useStore, Club } from "@/store/useStore";
@@ -24,6 +24,29 @@ import {
   Loader2,
   Info
 } from "lucide-react";
+
+function mapApiClubs(clubsData: any[]): Club[] {
+  return clubsData.map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    logo: c.logo_url || "https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80",
+    leaders: (c.leaders || []).map((l: any) => ({
+      designation: l.designation,
+      name: l.name,
+      email: l.email || null,
+      phone: l.phone || null,
+    })),
+    charterYear: c.charter_date ? new Date(c.charter_date).getFullYear().toString() : "2024",
+    memberCount: c.member_count || 0,
+    totalProjects: c.total_projects || 0,
+    totalPoints: c.total_points || 0,
+    zone: c.zone ? c.zone : "Unassigned",
+    description: c.description || "Active Rotaract Club in District 3192.",
+    email: c.email || c.club_email || "",
+    clubType: c.club_type || "Community Based",
+    partnerClub: c.partner_rotary_club || "",
+  }));
+}
 
 const EMPTY_OFFICIAL = { name: "", email: "", phone: "" };
 
@@ -54,10 +77,54 @@ export default function AdminClubsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [zoneSaving, setZoneSaving] = useState(false);
+  const [zoneError, setZoneError] = useState("");
+  const [clubsLoading, setClubsLoading] = useState(false);
   const setSelectedProjectId = useStore((state) => state.setSelectedProjectId);
 
   const zones = DISTRICT_ZONES;
   const clubTypes = ["Community Based", "Institution Based"];
+
+  // Always refetch on mount so Users → officer / club edits appear without a full app reload.
+  useEffect(() => {
+    let cancelled = false;
+    setClubsLoading(true);
+    fetch("/api/clubs")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !Array.isArray(data)) return;
+        setClubs(mapApiClubs(data));
+      })
+      .catch((err) => console.error("Admin Clubs: failed to refresh clubs:", err))
+      .finally(() => {
+        if (!cancelled) setClubsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setClubs]);
+
+  const handleZoneChange = async (clubId: string, nextZone: string) => {
+    setZoneSaving(true);
+    setZoneError("");
+    try {
+      const res = await fetch(apiUrl("/api/admin/clubs"), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: clubId, zone: nextZone }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Failed to update zone");
+      setClubs(
+        clubs.map((c) => (c.id === clubId ? { ...c, zone: json.club?.zone || nextZone } : c))
+      );
+      setSuccessMsg(`Zone updated to ${json.club?.zone || nextZone}.`);
+    } catch (err: any) {
+      setZoneError(err.message || "Failed to update zone");
+    } finally {
+      setZoneSaving(false);
+    }
+  };
 
   const handleAddClub = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,7 +245,34 @@ export default function AdminClubsPage() {
                   {club.name}
                 </h1>
                 <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-2 text-xs font-metadata">
-                  <span className="text-electric-blue font-bold uppercase tracking-wider">{club.zone}</span>
+                  {canAddClub ? (
+                    <label className="inline-flex items-center gap-2 text-electric-blue font-bold uppercase tracking-wider">
+                      <span className="text-slate-500 normal-case tracking-normal font-semibold">Zone</span>
+                      <select
+                        value={zones.includes(club.zone as any) ? club.zone : ""}
+                        disabled={zoneSaving}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next && next !== club.zone) void handleZoneChange(club.id, next);
+                        }}
+                        className="bg-navy-deep border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-metadata focus:outline-none focus:border-electric-blue disabled:opacity-60"
+                      >
+                        {!zones.includes(club.zone as any) && (
+                          <option value="" className="bg-navy-deep">
+                            {club.zone || "Unassigned"}
+                          </option>
+                        )}
+                        {zones.map((z) => (
+                          <option key={z} value={z} className="bg-navy-deep">
+                            {z}
+                          </option>
+                        ))}
+                      </select>
+                      {zoneSaving && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />}
+                    </label>
+                  ) : (
+                    <span className="text-electric-blue font-bold uppercase tracking-wider">{club.zone}</span>
+                  )}
                   <span className="text-slate-600">•</span>
                   <span className="text-slate-400 flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5 text-slate-500" />
@@ -190,6 +284,9 @@ export default function AdminClubsPage() {
                     Chartered {club.charterYear}
                   </span>
                 </div>
+                {zoneError && (
+                  <p className="mt-2 text-[11px] text-red-400 font-body">{zoneError}</p>
+                )}
               </div>
             </div>
 
@@ -326,6 +423,11 @@ export default function AdminClubsPage() {
           <p className="text-slate-400 text-sm font-body mt-1">
             Manage all Rotaract clubs within District 3192.
           </p>
+          {clubsLoading && (
+            <p className="text-xs text-slate-400 mt-2 inline-flex items-center gap-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Refreshing club directory…
+            </p>
+          )}
           {successMsg && (
             <p className="text-xs text-emerald-400 mt-2">{successMsg}</p>
           )}

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { DISTRICT_ZONES, isDistrictWideAdminRole } from "@/lib/zones";
 import { apiUrl } from "@/lib/api";
 import { useAuthContext } from "@/components/providers/auth-provider";
+import { normalizePortalRole } from "@/lib/portal-roles";
 
 interface UserRoleRow {
   role: string;
@@ -30,17 +31,7 @@ interface User {
 }
 
 function normalizeEditRole(role: string) {
-  const raw = String(role || "").trim().toLowerCase();
-  if (!raw || raw === "no role") return "";
-  if (raw.includes("vice") && raw.includes("president")) return "Vice President";
-  if (raw === "president" || raw.startsWith("president")) return "President";
-  if (raw.includes("secretary")) return "Secretary";
-  if (raw === "zrr") return "ZRR";
-  if (raw === "pr team") return "PR Team";
-  if (raw === "drs") return "DRS";
-  if (raw.includes("district admin")) return "District Admin";
-  if (raw.includes("super admin")) return "Super Admin";
-  return role;
+  return normalizePortalRole(role) || "";
 }
 
 export default function AdminUsersPage() {
@@ -91,18 +82,15 @@ export default function AdminUsersPage() {
       if (Array.isArray(data)) {
         const mapped = data.map((u: any) => {
           const roleRows: UserRoleRow[] = (u.member_roles || [])
-            .filter((r: any) => {
-              const role = String(r?.role || "").trim();
-              return role && !/^no role$/i.test(role) && !/^member$/i.test(role);
-            })
             .map((r: any) => ({
-              role: String(r.role),
+              role: normalizePortalRole(r?.role) || "",
               zone: r.zone || "",
               clubId: r.club_id || "",
-            }));
+            }))
+            .filter((r: UserRoleRow) => Boolean(r.role));
           const primary =
-            roleRows.find((r) => r.role.toLowerCase() === "zrr") ||
-            roleRows.find((r) => /president/i.test(r.role) && !/vice/i.test(r.role)) ||
+            roleRows.find((r) => r.role === "ZRR") ||
+            roleRows.find((r) => r.role === "President") ||
             roleRows[0];
           return {
             id: u.id,

@@ -40,14 +40,15 @@ export default function HomePage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const statsRes = await fetch("/api/portal/dashboard/stats");
+        // Public endpoint — homepage is unauthenticated; portal stats require login.
+        const statsRes = await fetch("/api/public/district-stats");
         if (statsRes.ok) {
           const statsData = await statsRes.json();
           if (statsData.stats) {
             setStats(statsData.stats);
           }
         }
-        
+
         const projRes = await fetch("/api/activities?page=1&pageSize=4&status=PUBLISHED");
         if (projRes.ok) {
           const projData = await projRes.json();

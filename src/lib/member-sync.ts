@@ -1,5 +1,6 @@
 import { generateSupabaseJWT } from "@/lib/jwt";
 import { emailsForProfileLink } from "@/lib/clerk-emails";
+import { normalizePortalRole } from "@/lib/portal-roles";
 import { isDistrictWideAdminRole, isPrTeamRole, isZrrRole } from "@/lib/zones";
 
 const FETCH_TIMEOUT_MS = 12000;
@@ -133,34 +134,13 @@ async function attachRoles(rows: MemberProfileRow[]): Promise<MemberProfileRow[]
 }
 
 export function isDistrictRole(role: string): boolean {
-  return isDistrictWideAdminRole(role) || isZrrRole(role) || isPrTeamRole(role);
+  const canonical = normalizePortalRole(role) || role;
+  return isDistrictWideAdminRole(canonical) || isZrrRole(canonical) || isPrTeamRole(canonical);
 }
-
-const PORTAL_ACCESS_ROLES = new Set([
-  "president",
-  "vice president",
-  "secretary",
-  "zrr",
-  "pr team",
-  "pr director",
-  "district pr",
-  "district public relations",
-  "drs",
-  "district admin",
-  "district core team",
-  "super admin",
-  "admin",
-  "administrator",
-  "district",
-]);
 
 /** True when the member has at least one role that grants portal/admin access. */
 export function hasPortalAccessRole(roles: string[] | null | undefined): boolean {
-  return (roles || []).some((role) => {
-    const normalized = String(role || "").trim().toLowerCase();
-    if (!normalized || normalized === "no role" || normalized === "member") return false;
-    return PORTAL_ACCESS_ROLES.has(normalized) || isDistrictRole(role);
-  });
+  return (roles || []).some((role) => Boolean(normalizePortalRole(role)));
 }
 
 function pickBestProfile(rows: MemberProfileRow[]): MemberProfileRow | null {

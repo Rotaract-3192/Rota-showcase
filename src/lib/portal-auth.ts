@@ -2,6 +2,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { emailsForProfileLink } from "@/lib/clerk-emails";
 import { hasPortalAccessRole, isDistrictRole } from "@/lib/member-sync";
+import { normalizePortalRole } from "@/lib/portal-roles";
 import { canonicalizeZone, isDistrictWideAdminRole, isPrTeamRole, isZrrRole } from "@/lib/zones";
 
 export class AuthzError extends Error {
@@ -112,15 +113,16 @@ export async function getPortalActor(): Promise<PortalActor | null> {
     .eq("member_id", profile.id)
     .is("deleted_at", null);
 
-  const roles = (roleRows || [])
-    .map((r) => r.role)
-    .filter((role) => {
-      const normalized = String(role || "").trim().toLowerCase();
-      return normalized && normalized !== "no role" && normalized !== "member";
-    });
+  const roles: string[] = [];
+  for (const row of roleRows || []) {
+    const canonical = normalizePortalRole(row.role);
+    if (canonical) roles.push(canonical);
+  }
   const roleClubId = (roleRows || []).find((r) => r.club_id)?.club_id || null;
   // ZRR scope is only member_roles.zone (the zone they oversee). Never derive it from home club.
-  const zrrZone = canonicalizeZone((roleRows || []).find((r) => isZrrRole(r.role))?.zone);
+  const zrrZone = canonicalizeZone(
+    (roleRows || []).find((r) => isZrrRole(normalizePortalRole(r.role) || r.role))?.zone
+  );
   const isDistrictWide = roles.some(isDistrictWideAdminRole);
   const isZrr = roles.some(isZrrRole);
   const isPrTeam = roles.some(isPrTeamRole);
