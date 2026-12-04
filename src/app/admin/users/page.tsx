@@ -88,9 +88,13 @@ export default function AdminUsersPage() {
               clubId: r.club_id || "",
             }))
             .filter((r: UserRoleRow) => Boolean(r.role));
+          // Prefer club board roles for the badge so leftover President/VP/Sec aren't hidden behind ZRR.
           const primary =
-            roleRows.find((r) => r.role === "ZRR") ||
             roleRows.find((r) => r.role === "President") ||
+            roleRows.find((r) => r.role === "Vice President") ||
+            roleRows.find((r) => r.role === "Joint Secretary") ||
+            roleRows.find((r) => r.role === "Secretary") ||
+            roleRows.find((r) => r.role === "ZRR") ||
             roleRows[0];
           return {
             id: u.id,
@@ -361,8 +365,8 @@ export default function AdminUsersPage() {
           </h2>
           <ul className="text-xs text-slate-300 font-body space-y-1.5 leading-relaxed pr-6">
             <li><span className="text-white font-semibold">No role</span> → no portal access.</li>
-            <li><span className="text-white font-semibold">One person</span> → one club role (President / VP / Secretary / DRS / Admin…). ZRR may also be assigned alongside.</li>
-            <li><span className="text-white font-semibold">One club</span> → 1 President, 1 Vice President, multiple Secretaries.</li>
+            <li><span className="text-white font-semibold">One person</span> → one club role (President / VP / Secretary / Joint Secretary / DRS / Admin…). ZRR may also be assigned alongside.</li>
+            <li><span className="text-white font-semibold">One club</span> → 1 President (required), 1 Vice President (optional), 1+ Secretaries, 1 Joint Secretary (optional). VP is not President.</li>
             <li><span className="text-white font-semibold">One zone</span> → many clubs; each club belongs to exactly one zone; max 2 ZRRs per zone.</li>
             <li><span className="text-white font-semibold">DRS / District Admin / Super Admin / PR Team</span> do not need a club — leave Club Affiliation empty.</li>
             <li><span className="text-white font-semibold">Club Officers</span> on the Clubs page come from these Users roles (portal is source of truth).</li>
@@ -612,6 +616,7 @@ export default function AdminUsersPage() {
                   <option value="President" className="bg-navy-deep text-white">President</option>
                   <option value="Vice President" className="bg-navy-deep text-white">Vice President</option>
                   <option value="Secretary" className="bg-navy-deep text-white">Secretary</option>
+                  <option value="Joint Secretary" className="bg-navy-deep text-white">Joint Secretary</option>
                   <option value="ZRR" className="bg-navy-deep text-white">ZRR</option>
                   <option value="PR Team" className="bg-navy-deep text-white">PR Team</option>
                   <option value="DRS" className="bg-navy-deep text-white">DRS</option>
@@ -829,6 +834,7 @@ export default function AdminUsersPage() {
                   <option value="President" className="bg-navy-deep text-white">President</option>
                   <option value="Vice President" className="bg-navy-deep text-white">Vice President</option>
                   <option value="Secretary" className="bg-navy-deep text-white">Secretary</option>
+                  <option value="Joint Secretary" className="bg-navy-deep text-white">Joint Secretary</option>
                   <option value="ZRR" className="bg-navy-deep text-white">ZRR</option>
                   <option value="PR Team" className="bg-navy-deep text-white">PR Team</option>
                   <option value="DRS" className="bg-navy-deep text-white">DRS</option>

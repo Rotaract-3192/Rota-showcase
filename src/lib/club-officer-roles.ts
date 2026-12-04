@@ -1,11 +1,19 @@
 import { generateSupabaseJWT } from "@/lib/jwt";
+import { normalizePortalRole } from "@/lib/portal-roles";
 import { canonicalizeZone, isZrrRole } from "@/lib/zones";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-/** Exactly one of these roles per club. */
-export const UNIQUE_CLUB_OFFICER_ROLES = new Set(["President", "Vice President"]);
+/**
+ * Exactly one of these roles per club.
+ * Vice President is separate from President — VP is never treated as President.
+ */
+export const UNIQUE_CLUB_OFFICER_ROLES = new Set([
+  "President",
+  "Vice President",
+  "Joint Secretary",
+]);
 
 /** Secretaries may be several; soft-cap keeps boards tidy. */
 export const MAX_SECRETARIES_PER_CLUB = 3;
@@ -14,16 +22,20 @@ export const MAX_SECRETARIES_PER_CLUB = 3;
 export const MAX_ZRRS_PER_ZONE = 2;
 
 export function isUniqueClubOfficerRole(role: string) {
-  return UNIQUE_CLUB_OFFICER_ROLES.has(String(role || "").trim());
+  const canonical = normalizePortalRole(role) || String(role || "").trim();
+  return UNIQUE_CLUB_OFFICER_ROLES.has(canonical);
 }
 
-async function supabaseFetch(path: string) {
+async function supabaseFetch(path: string, options: RequestInit = {}) {
   const bearerToken = await generateSupabaseJWT("service_role");
   const res = await fetch(`${supabaseUrl}/rest/v1${path}`, {
+    ...options,
     headers: {
       apikey: apiKey,
       Authorization: `Bearer ${bearerToken}`,
       "Content-Type": "application/json",
+      Prefer: "return=representation",
+      ...(options.headers || {}),
     },
     cache: "no-store",
   });
@@ -39,6 +51,7 @@ export type ExistingClubOfficer = {
   memberId: string;
   name: string;
   email: string | null;
+  profileDeleted: boolean;
 };
 
 function displayName(profile: any) {
@@ -46,36 +59,53 @@ function displayName(profile: any) {
 }
 
 /**
- * Finds another active unique officer (President / Vice President) for the same club.
- * Matches role.club_id or the member's home club_id when role.club_id is empty.
+ * Finds another active unique officer for the same club.
+ * Matches role.club_id, or the member's home club_id when role.club_id is empty.
+ *
+ * Includes soft-deleted profiles: those orphan role rows still trip the DB unique
+ * index, so we detect them and soft-delete the orphan so a real assignment can proceed.
+ * Vice President rows are never returned when looking for President (exact role match).
  */
 export async function findExistingClubOfficer(
   clubId: string,
   role: string,
   excludeMemberId?: string | null
 ): Promise<ExistingClubOfficer | null> {
-  if (!clubId || !isUniqueClubOfficerRole(role)) return null;
+  const canonical = normalizePortalRole(role) || String(role || "").trim();
+  if (!clubId || !isUniqueClubOfficerRole(canonical)) return null;
 
   const rows = await supabaseFetch(
-    `/member_roles?role=eq.${encodeURIComponent(role)}&deleted_at=is.null` +
+    `/member_roles?role=eq.${encodeURIComponent(canonical)}&deleted_at=is.null` +
       `&select=id,member_id,club_id,member_profiles(id,first_name,last_name,email,club_id,deleted_at)`
   );
   if (!Array.isArray(rows)) return null;
 
   for (const row of rows) {
     const profile = row.member_profiles;
-    if (!profile || profile.deleted_at) continue;
     if (excludeMemberId && row.member_id === excludeMemberId) continue;
 
     // Prefer the role's club_id; fall back to home club only when the role row has none.
-    const scopedClub = row.club_id || profile.club_id;
+    const scopedClub = row.club_id || profile?.club_id || null;
     if (scopedClub !== clubId) continue;
+
+    const profileDeleted = !profile || Boolean(profile.deleted_at);
+
+    // Orphan: role still active but member soft-deleted — clear it so unique index frees up.
+    if (profileDeleted) {
+      const now = new Date().toISOString();
+      await supabaseFetch(`/member_roles?id=eq.${row.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ deleted_at: now }),
+      });
+      continue;
+    }
 
     return {
       roleId: row.id,
       memberId: row.member_id,
       name: displayName(profile),
       email: profile.email || null,
+      profileDeleted: false,
     };
   }
   return null;
@@ -100,6 +130,7 @@ async function countSecretariesInClub(clubId: string, excludeMemberId?: string |
       memberId: row.member_id,
       name: displayName(profile),
       email: profile.email || null,
+      profileDeleted: false,
     });
   }
   return { count: holders.length, holders };
@@ -122,6 +153,7 @@ async function countZrrsInZone(zone: string, excludeMemberId?: string | null) {
       memberId: row.member_id,
       name: displayName(profile),
       email: profile.email || null,
+      profileDeleted: false,
     });
   }
   return { count: holders.length, holders };
@@ -134,7 +166,7 @@ export async function assertRoleAssignmentLimits(options: {
   zone?: string | null;
   excludeMemberId?: string | null;
 }) {
-  const role = String(options.role || "").trim();
+  const role = normalizePortalRole(options.role) || String(options.role || "").trim();
   const clubId = options.clubId || null;
   const excludeMemberId = options.excludeMemberId || null;
 
@@ -147,8 +179,9 @@ export async function assertRoleAssignmentLimits(options: {
       const who = existing.email ? `${existing.name} (${existing.email})` : existing.name;
       throw new Error(
         `This club already has a ${role}: ${who}. ` +
-          `They may also hold another role elsewhere — open Users, search their email, and clear the leftover ${role} for this club first. ` +
-          `Each club may only have one ${role}.`
+          `Open Users, search that email (they may also show as ZRR / Admin if they hold another role), ` +
+          `and clear or change their leftover ${role} for this club first. ` +
+          `Each club may only have one ${role}. Vice President is separate and does not count as President.`
       );
     }
     return;

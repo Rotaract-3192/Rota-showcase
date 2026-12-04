@@ -3,7 +3,7 @@ import { generateSupabaseJWT } from '@/lib/jwt';
 import { canonicalizeZone, isZrrRole } from '@/lib/zones';
 import { jsonAuthzError, requireAdminActor } from '@/lib/portal-auth';
 import { assertRoleAssignmentLimits } from '@/lib/club-officer-roles';
-import { normalizePortalRole } from '@/lib/portal-roles';
+import { normalizePortalRole, roleRequiresClub } from '@/lib/portal-roles';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -23,10 +23,16 @@ function humanizeUsersApiError(status: number, errorText: string): string {
     const code = String(parsed?.code || '');
     const message = String(parsed?.message || '');
     if (code === '23505' && message.includes('unq_member_roles_one_president_per_club')) {
-      return 'This club already has a President. Clear that leftover President role in Users first, then retry.';
+      return (
+        'This club already has a President (Vice President does not count as President). ' +
+        'Search Users for anyone with a leftover President role on this club — they may mainly show as ZRR/Admin if they hold two roles — then clear that President role and retry.'
+      );
     }
     if (code === '23505' && message.includes('unq_member_roles_one_vp_per_club')) {
       return 'This club already has a Vice President. Clear that role first, then retry.';
+    }
+    if (code === '23505' && message.includes('unq_member_roles_one_joint_secretary_per_club')) {
+      return 'This club already has a Joint Secretary. Clear that role first, then retry.';
     }
     if (code === '23505' && message.includes('unq_member_roles_one_secretary_per_club')) {
       return 'Secretary unique index is still active in the database. Run migration 023 in Supabase SQL Editor, then retry.';
@@ -142,11 +148,7 @@ export async function PATCH(req: NextRequest) {
     let assigned: { role: string; club_id: string | null; zone: string | null } | null = null;
 
     if (assignedRole) {
-      const roleNeedsClub =
-        assignedRole === 'President' ||
-        assignedRole === 'Vice President' ||
-        assignedRole === 'Secretary';
-      if (roleNeedsClub && !normalizedClubId) {
+      if (roleRequiresClub(assignedRole) && !normalizedClubId) {
         return NextResponse.json({
           error: `${assignedRole} requires a club affiliation.`,
         }, { status: 400 });

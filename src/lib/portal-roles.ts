@@ -1,12 +1,13 @@
 /**
  * Canonical portal roles used for RBAC, Users Edit dropdown, and UI labels.
- * Odd DB titles (e.g. "Joint Secretary") map here so the portal stays consistent.
+ * Legacy / free-text titles map here so the portal stays consistent.
  */
 
 export const CANONICAL_PORTAL_ROLES = [
   "President",
   "Vice President",
   "Secretary",
+  "Joint Secretary",
   "ZRR",
   "PR Team",
   "DRS",
@@ -46,7 +47,18 @@ export function normalizePortalRole(role: unknown): CanonicalPortalRole | null {
   if (key === "zrr" || key.includes("zonal rotaract")) return "ZRR";
   if (key.includes("vice") && key.includes("president")) return "Vice President";
   if (key === "president" || key.startsWith("president")) return "President";
-  // Joint Secretary, Secretary - Administration, Club Secretary, etc.
+  // Joint Secretary before generic Secretary (also: "Jt. Secretary", "JS")
+  if (
+    key.includes("joint secretary") ||
+    key.includes("jt. secretary") ||
+    key.includes("jt secretary") ||
+    key === "js" ||
+    key === "joint sec" ||
+    key === "jt sec"
+  ) {
+    return "Joint Secretary";
+  }
+  // Secretary - Administration, Club Secretary, etc.
   if (key.includes("secretary")) return "Secretary";
 
   return null;
@@ -65,6 +77,18 @@ export function pickPrimaryRole(roles: string[] | null | undefined): string {
   if (normalized.includes("ZRR")) return "ZRR";
   if (normalized.includes("President")) return "President";
   if (normalized.includes("Vice President")) return "Vice President";
+  if (normalized.includes("Joint Secretary")) return "Joint Secretary";
   if (normalized.includes("Secretary")) return "Secretary";
   return "General Member";
+}
+
+/** Club board roles that require a club affiliation. */
+export function roleRequiresClub(role: string | null | undefined): boolean {
+  const r = normalizePortalRole(role);
+  return (
+    r === "President" ||
+    r === "Vice President" ||
+    r === "Secretary" ||
+    r === "Joint Secretary"
+  );
 }

@@ -341,6 +341,7 @@ export default function PortalMembersPage() {
                     <option value="Member">Member</option>
                     <option value="President">President</option>
                     <option value="Secretary">Secretary</option>
+                    <option value="Joint Secretary">Joint Secretary</option>
                     <option value="Vice President">Vice President</option>
                     <option value="Treasurer">Treasurer</option>
                     <option value="Sergeant-at-Arms">Sergeant-at-Arms</option>

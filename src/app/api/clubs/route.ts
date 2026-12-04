@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateSupabaseJWT } from "@/lib/jwt";
+import { normalizePortalRole } from "@/lib/portal-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +13,15 @@ type Leader = {
 };
 
 function normalizeDesignation(value: string) {
-  const raw = value.trim().toLowerCase();
-  if (raw.includes("vice") && raw.includes("president")) return "Vice President";
-  if (raw === "president" || raw.startsWith("president")) return "President";
-  if (raw.includes("secretary")) return "Secretary";
-  return value.trim();
+  return normalizePortalRole(value) || value.trim();
 }
 
 function isBoardRole(designation: string) {
   return (
     designation === "President" ||
     designation === "Vice President" ||
-    designation === "Secretary"
+    designation === "Secretary" ||
+    designation === "Joint Secretary"
   );
 }
 
@@ -54,11 +52,15 @@ function pickLeaders(portal: Leader[], directory: Leader[]) {
     const dirSec = fromDirectory.find((l) => l.designation === "Secretary");
     if (dirSec) secretaries.push(dirSec);
   }
+  const jointSecretary =
+    fromPortal.find((l) => l.designation === "Joint Secretary") ||
+    fromDirectory.find((l) => l.designation === "Joint Secretary");
 
   const ordered: Leader[] = [];
   if (president) ordered.push(president);
   if (vicePresident) ordered.push(vicePresident);
   ordered.push(...secretaries);
+  if (jointSecretary) ordered.push(jointSecretary);
   return ordered;
 }
 
@@ -105,7 +107,7 @@ export async function GET() {
 
     // Portal officers are source of truth for current board (Users roles).
     const officersRes = await fetch(
-      `${supabaseUrl}/rest/v1/member_roles?or=(role.eq.President,role.eq.Vice%20President,role.ilike.%2ASecretary%2A)&deleted_at=is.null` +
+      `${supabaseUrl}/rest/v1/member_roles?or=(role.eq.President,role.eq.Vice%20President,role.eq.Secretary,role.eq.Joint%20Secretary,role.ilike.%2ASecretary%2A)&deleted_at=is.null` +
         `&select=role,club_id,member_profiles(first_name,last_name,email,phone,club_id,deleted_at)`,
       { headers }
     );

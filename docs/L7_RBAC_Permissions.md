@@ -2,7 +2,7 @@
 ### Rotaract District 3192 Web Portal
 
 **Version:** 2.0  
-**Last Updated:** 2026-12-01  
+**Last Updated:** 2026-12-04  
 **Purpose:** Architecture-level RBAC model as implemented in the Next.js + Clerk + Supabase portal.  
 **Ops day-to-day rules:** See [PORTAL_RBAC_OPS.md](./PORTAL_RBAC_OPS.md) (preferred for admins).  
 **Audience:** Security / backend / product.
@@ -27,9 +27,10 @@ The older “11 roles / Board of Directors / inheritance ladder” design is **r
 | Role | Boundary |
 |------|----------|
 | Public / Visitor | Public showcase only |
-| President | Club |
-| Vice President | Club |
-| Secretary | Club (multiple) |
+| President | Club (exactly 1; required board seat) |
+| Vice President | Club (exactly 1 if set; optional; **not** President) |
+| Secretary | Club (1+; soft cap 3) |
+| Joint Secretary | Club (exactly 1 if set; optional) |
 | ZRR | Zone (max 2) |
 | PR Team | District publications |
 | DRS | District-wide admin |
@@ -60,10 +61,12 @@ Enforced in `assertRoleAssignmentLimits` / invite + Users PATCH:
 |------|--------|
 | One club role / person | New club/district non-ZRR role replaces prior club roles |
 | ZRR + club | Allowed; ZRR cleared only when assigning another ZRR |
-| 1 President / club | Unique |
-| 1 VP / club | Unique |
-| Multi-Secretary | Soft cap 3; DB migration **023** for multi-Secretary index |
+| 1 President / club | Unique (VP is a separate role and does not fill this seat) |
+| 1 VP / club | Unique; optional |
+| Multi-Secretary | Soft cap 3; DB migration **023** |
+| 1 Joint Secretary / club | Unique; optional (migration **025**) |
 | 2 ZRRs / zone | Hard cap |
+| Orphan officer roles | Soft-deleted members’ unique club roles are cleared on next assignment attempt |
 
 Canonical zone names: Arnava, Pravaha, Taranga, Varuna, Sagara, Samudhra (`src/lib/zones.ts`).
 

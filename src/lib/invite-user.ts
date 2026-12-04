@@ -19,10 +19,16 @@ function humanizeSupabaseError(status: number, errorText: string): string {
       );
     }
     if (code === "23505" && message.includes("unq_member_roles_one_president_per_club")) {
-      return "This club already has a President. Change or remove that person first.";
+      return (
+        "This club already has a President (Vice President does not count). " +
+        "Clear the leftover President role in Users first, then retry."
+      );
     }
     if (code === "23505" && message.includes("unq_member_roles_one_vp_per_club")) {
       return "This club already has a Vice President. Change or remove that person first.";
+    }
+    if (code === "23505" && message.includes("unq_member_roles_one_joint_secretary_per_club")) {
+      return "This club already has a Joint Secretary. Change or remove that person first.";
     }
     if (parsed?.message) return parsed.message;
   } catch {
