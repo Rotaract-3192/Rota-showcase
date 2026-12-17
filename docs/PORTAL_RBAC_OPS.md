@@ -66,8 +66,8 @@ Canonical labels (Users Edit, sidebar, badges). Legacy titles map into these.
 | Assign / change role, club, ZRR zone | Admin → **Users** |
 | Club board display | Admin → **Clubs** (from Users roles; refetches on open) |
 | Change a club’s **zone** | Admin → **Clubs** → club detail → Zone (District Admin / DRS) |
-| Approve project reports | Admin → **Activities Review** |
-| Browse zone submissions | Admin → **Project Moderation** |
+| Approve project reports | Admin → **Activities Review** (all statuses in the zone, not only showcase) |
+| Browse zone submissions | Admin → **Project Moderation** (pending + showcased). Public Impact Projects stays showcase-only. |
 
 ---
 

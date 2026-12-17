@@ -14,17 +14,15 @@ export async function GET() {
     const supabase = await createServerSupabaseClient();
     const clubIds = await scopedClubIds(actor);
 
-    // Club officers should see everything they submitted (drafts awaiting
-    // approval). District-wide / ZRR portal views stay published-only.
-    const clubScoped = Array.isArray(clubIds);
+    // Club officers and ZRRs see every report in scope (pending + showcased).
+    // District-wide portal stats stay on published showcase numbers.
+    const includeAllStatuses = actor.isZrr || !actor.isDistrictWide;
     let activitiesQuery = supabase
       .from('activities')
       .select('*, clubs(name, zone)')
       .is('deleted_at', null);
 
-    if (clubScoped) {
-      activitiesQuery = activitiesQuery.in('status', ['PUBLISHED', 'DRAFT']);
-    } else {
+    if (!includeAllStatuses) {
       activitiesQuery = activitiesQuery.eq('status', 'PUBLISHED');
     }
 

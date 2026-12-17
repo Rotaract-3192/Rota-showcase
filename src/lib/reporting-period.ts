@@ -66,3 +66,16 @@ export function restTimeFilter(column: string, range: { start: string; end: stri
   if (!range) return "";
   return `&${column}=gte.${encodeURIComponent(range.start)}&${column}=lt.${encodeURIComponent(range.end)}`;
 }
+
+/**
+ * Period match for activity review.
+ * Uses project date when set. Reports with no project date still appear if they
+ * were filed in the period — otherwise pending drafts vanish and only dated
+ * showcase publishes remain.
+ */
+export function restActivityPeriodFilter(range: { start: string; end: string } | null): string {
+  if (!range) return "";
+  const start = encodeURIComponent(range.start);
+  const end = encodeURIComponent(range.end);
+  return `&or=(and(start_time.gte.${start},start_time.lt.${end}),and(start_time.is.null,created_at.gte.${start},created_at.lt.${end}))`;
+}

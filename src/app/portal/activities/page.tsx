@@ -43,8 +43,10 @@ export default function ActivitiesPage() {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
 
   const { data: listResult, isLoading } = useActivityList({
-    pagination: { page: 1, pageSize: 50 },
-    sort: { column: "start_time", ascending: false }
+    // Large page + newest filed first so zone ZRRs see pending reports,
+    // not only the latest dated showcase publishes.
+    pagination: { page: 1, pageSize: 500 },
+    sort: { column: "created_at", ascending: false }
   });
   
   // Cast or map the API data to match the UI's expected Project interface

@@ -34,11 +34,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const { filterZone } = await resolvePublicationsZoneFilter(searchParams.get('zone'));
     const clubIds = filterZone ? await clubIdsInZone(filterZone) : null;
-    const { periodRange, restTimeFilter } = await import('@/lib/reporting-period');
+    const { periodRange, restActivityPeriodFilter } = await import('@/lib/reporting-period');
     const range = periodRange(searchParams.get('period') || 'ry');
 
+    // All statuses in scope (DRAFT / pending and PUBLISHED showcase). Do not filter to PUBLISHED.
     let path = '/activities?select=id,title,status,created_at,type,activity_category,start_time,description,venue,cover_image,supporting_image_1,supporting_image_2,beneficiaries,volunteer_hours,activity_expenses,volunteers,avenues,focus_areas,submit_for_publication,clubs!inner(name,zone)&deleted_at=is.null';
-    path += restTimeFilter('start_time', range);
+    path += restActivityPeriodFilter(range);
     if (clubIds) {
       if (clubIds.length === 0) return NextResponse.json([]);
       path += `&club_id=in.(${clubIds.join(',')})`;
